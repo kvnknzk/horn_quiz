@@ -1,13 +1,41 @@
 /**
- * Lightweight Web Audio API French horn note synthesizer (zero dependencies).
+ * French horn audio engine using Web Audio API:
+ * - Tuned to A4 = 442 Hz
+ * - Plays real sampled French horn recordings (VSCO-2 CE, CC0 1.0)
+ * - Falls back to a warm brass synth if offline or while decoding fails
  */
 
 const MUTE_STORAGE_KEY = 'horn_quiz_muted';
+export const CONCERT_A4_HZ = 442;
+export const DEFAULT_NOTE_DURATION_SEC = 1.5;
+
+/**
+ * VSCO-2 CE F Horn sustain samples (normalized & trimmed to 2.5s mono MP3).
+ * `rootFreq` is each sample's measured steady-state fundamental frequency (Hz)
+ * so `playbackRate = targetFreq442 / rootFreq` tunes every note accurately to A=442 Hz.
+ */
+const HORN_SAMPLES = [
+  { id: 'A1', midi: 33, rootFreq: 54.77, url: './assets/audio/horn/A1.mp3' },
+  { id: 'C2', midi: 36, rootFreq: 65.28, url: './assets/audio/horn/C2.mp3' },
+  { id: 'Ds2', midi: 39, rootFreq: 77.56, url: './assets/audio/horn/Ds2.mp3' },
+  { id: 'G2', midi: 43, rootFreq: 98.17, url: './assets/audio/horn/G2.mp3' },
+  { id: 'As2', midi: 46, rootFreq: 116.63, url: './assets/audio/horn/As2.mp3' },
+  { id: 'D3', midi: 50, rootFreq: 146.48, url: './assets/audio/horn/D3.mp3' },
+  { id: 'F3', midi: 53, rootFreq: 174.53, url: './assets/audio/horn/F3.mp3' },
+  { id: 'A3', midi: 57, rootFreq: 219.98, url: './assets/audio/horn/A3.mp3' },
+  { id: 'C4', midi: 60, rootFreq: 260.97, url: './assets/audio/horn/C4.mp3' },
+  { id: 'D5', midi: 74, rootFreq: 589.29, url: './assets/audio/horn/D5.mp3' },
+  { id: 'F5', midi: 77, rootFreq: 698.78, url: './assets/audio/horn/F5.mp3' },
+];
 
 let audioCtx = null;
 let masterGain = null;
 let activeVoiceStop = null;
+let activePlayToken = 0;
 let muted = readStoredMute();
+
+const sampleBuffers = new Map();
+const pendingSampleLoads = new Map();
 
 function readStoredMute() {
   try {
@@ -32,13 +60,68 @@ function ensureAudioContext() {
 
   audioCtx = new AudioCtx();
   masterGain = audioCtx.createGain();
-  masterGain.gain.value = 0.34;
+  masterGain.gain.value = 0.85;
   masterGain.connect(audioCtx.destination);
   return audioCtx;
 }
 
-export function midiToFrequency(midi) {
-  return 440 * Math.pow(2, (midi - 69) / 12);
+export function midiToFrequency(midi, referenceA4 = CONCERT_A4_HZ) {
+  return referenceA4 * Math.pow(2, (midi - 69) / 12);
+}
+
+function findNearestSample(midi) {
+  let best = HORN_SAMPLES[0];
+  let bestDist = Math.abs(midi - best.midi);
+
+  for (let i = 1; i < HORN_SAMPLES.length; i += 1) {
+    const candidate = HORN_SAMPLES[i];
+    const dist = Math.abs(midi - candidate.midi);
+    // Strict `<` keeps ties (e.g. G4 between C4 and D5) on the lower sample,
+    // which pitches upward naturally without darkening the attack.
+    if (dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+
+  return best;
+}
+
+function loadSampleBuffer(ctx, sample) {
+  const cached = sampleBuffers.get(sample.id);
+  if (cached) return Promise.resolve(cached);
+
+  const inFlight = pendingSampleLoads.get(sample.id);
+  if (inFlight) return inFlight;
+
+  const promise = fetch(sample.url)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((arrayBuf) => ctx.decodeAudioData(arrayBuf))
+    .then((audioBuf) => {
+      sampleBuffers.set(sample.id, audioBuf);
+      pendingSampleLoads.delete(sample.id);
+      return audioBuf;
+    })
+    .catch(() => {
+      pendingSampleLoads.delete(sample.id);
+      return null;
+    });
+
+  pendingSampleLoads.set(sample.id, promise);
+  return promise;
+}
+
+export function preloadHornSamples() {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  for (const sample of HORN_SAMPLES) {
+    if (!sampleBuffers.has(sample.id) && !pendingSampleLoads.has(sample.id)) {
+      loadSampleBuffer(ctx, sample);
+    }
+  }
 }
 
 export function isMuted() {
@@ -65,7 +148,7 @@ export function toggleMuted() {
 
 /**
  * Unlock / resume AudioContext directly inside a user gesture handler
- * to comply with mobile browser autoplay restrictions.
+ * to comply with mobile browser autoplay restrictions, and begin preloading samples.
  */
 export function unlockAudio() {
   try {
@@ -74,17 +157,160 @@ export function unlockAudio() {
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
+    preloadHornSamples();
     return true;
   } catch {
     return false;
   }
 }
 
+function startSampleVoice(ctx, buffer, playbackRate, durationSec, isCancelled) {
+  if (isCancelled()) return;
+
+  const now = ctx.currentTime;
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.playbackRate.setValueAtTime(playbackRate, now);
+
+  // Respect actual scaled buffer length in case playbackRate speeds it up
+  const availableDur = buffer.duration / playbackRate;
+  const effectiveDur = Math.min(durationSec, Math.max(0.25, availableDur - 0.02));
+  const fadeStart = Math.max(0.08, effectiveDur - 0.22);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(1.0, now);
+  env.gain.setValueAtTime(1.0, now + fadeStart);
+  env.gain.exponentialRampToValueAtTime(0.0001, now + effectiveDur);
+
+  source.connect(env);
+  env.connect(masterGain);
+
+  source.start(now);
+  source.stop(now + effectiveDur + 0.03);
+
+  let stopped = false;
+  const stopNow = () => {
+    if (stopped) return;
+    stopped = true;
+    if (activeVoiceStop === stopNow) {
+      activeVoiceStop = null;
+    }
+    try {
+      const t = ctx.currentTime;
+      env.gain.cancelScheduledValues(t);
+      env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+      source.stop(t + 0.045);
+    } catch {
+      // Ignore already-stopped nodes
+    }
+  };
+
+  activeVoiceStop = stopNow;
+
+  source.onended = () => {
+    if (activeVoiceStop === stopNow) {
+      activeVoiceStop = null;
+    }
+    source.disconnect();
+    env.disconnect();
+  };
+}
+
+function startSynthFallbackVoice(ctx, midi, durationSec, isCancelled) {
+  if (isCancelled()) return;
+
+  const now = ctx.currentTime;
+  const freq = midiToFrequency(midi);
+
+  // Dual slightly-detuned sawtooth oscillators for richer brass harmonics
+  const oscA = ctx.createOscillator();
+  oscA.type = 'sawtooth';
+  oscA.frequency.setValueAtTime(freq, now);
+  oscA.detune.setValueAtTime(-3.5, now);
+
+  const oscB = ctx.createOscillator();
+  oscB.type = 'sawtooth';
+  oscB.frequency.setValueAtTime(freq, now);
+  oscB.detune.setValueAtTime(3.5, now);
+
+  const mixGain = ctx.createGain();
+  mixGain.gain.setValueAtTime(0.22, now);
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.setValueAtTime(1.6, now);
+
+  const startCutoff = Math.min(2800, Math.max(520, freq * 2.4));
+  const peakCutoff = Math.min(4800, Math.max(1100, freq * 5.2));
+  const sustainCutoff = Math.min(3400, Math.max(760, freq * 3.4));
+
+  filter.frequency.setValueAtTime(startCutoff, now);
+  filter.frequency.exponentialRampToValueAtTime(peakCutoff, now + 0.075);
+  filter.frequency.exponentialRampToValueAtTime(sustainCutoff, now + 0.28);
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, now);
+  env.gain.linearRampToValueAtTime(0.95, now + 0.055);
+  env.gain.exponentialRampToValueAtTime(0.74, now + 0.24);
+  env.gain.setValueAtTime(0.74, now + Math.max(0.28, durationSec - 0.28));
+  env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+  oscA.connect(mixGain);
+  oscB.connect(mixGain);
+  mixGain.connect(filter);
+  filter.connect(env);
+  env.connect(masterGain);
+
+  oscA.start(now);
+  oscB.start(now);
+
+  const stopTime = now + durationSec + 0.03;
+  oscA.stop(stopTime);
+  oscB.stop(stopTime);
+
+  let stopped = false;
+  const stopNow = () => {
+    if (stopped) return;
+    stopped = true;
+    if (activeVoiceStop === stopNow) {
+      activeVoiceStop = null;
+    }
+    try {
+      const t = ctx.currentTime;
+      env.gain.cancelScheduledValues(t);
+      env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), t);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+      oscA.stop(t + 0.045);
+      oscB.stop(t + 0.045);
+    } catch {
+      // Ignore already-stopped nodes
+    }
+  };
+
+  activeVoiceStop = stopNow;
+
+  oscA.onended = () => {
+    if (activeVoiceStop === stopNow) {
+      activeVoiceStop = null;
+    }
+    oscA.disconnect();
+    oscB.disconnect();
+    mixGain.disconnect();
+    filter.disconnect();
+    env.disconnect();
+  };
+}
+
 /**
- * Play a warm, brass-like synthesized French horn tone at the given MIDI pitch.
+ * Play a French horn tone at the given MIDI pitch tuned to A4 = 442 Hz.
+ * Uses real VSCO-2 CE horn samples when available, with a brass synth fallback.
  * Returns duration in milliseconds if played, or 0 if muted/unavailable.
  */
-export function playConcertNote(midi, { durationSec = 0.85, force = false } = {}) {
+export function playConcertNote(
+  midi,
+  { durationSec = DEFAULT_NOTE_DURATION_SEC, force = false } = {}
+) {
   if (muted && !force) return 0;
 
   const ctx = ensureAudioContext();
@@ -98,89 +324,38 @@ export function playConcertNote(midi, { durationSec = 0.85, force = false } = {}
     activeVoiceStop();
   }
 
-  const now = ctx.currentTime;
-  const freq = midiToFrequency(midi);
+  activePlayToken += 1;
+  const token = activePlayToken;
+  let cancelled = false;
 
-  // Warm brass voice: sawtooth for harmonics + triangle for round fundamental body
-  const oscSaw = ctx.createOscillator();
-  oscSaw.type = 'sawtooth';
-  oscSaw.frequency.setValueAtTime(freq, now);
-
-  const oscTri = ctx.createOscillator();
-  oscTri.type = 'triangle';
-  oscTri.frequency.setValueAtTime(freq, now);
-
-  const sawGain = ctx.createGain();
-  sawGain.gain.setValueAtTime(0.42, now);
-
-  const triGain = ctx.createGain();
-  triGain.gain.setValueAtTime(0.58, now);
-
-  // Brass low-pass filter with subtle attack bloom
-  const filter = ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.Q.setValueAtTime(1.4, now);
-
-  const startCutoff = Math.min(2600, Math.max(420, freq * 1.9));
-  const peakCutoff = Math.min(4200, Math.max(850, freq * 4.2));
-  const sustainCutoff = Math.min(3200, Math.max(620, freq * 2.7));
-
-  filter.frequency.setValueAtTime(startCutoff, now);
-  filter.frequency.exponentialRampToValueAtTime(peakCutoff, now + 0.065);
-  filter.frequency.exponentialRampToValueAtTime(sustainCutoff, now + 0.24);
-
-  // Smooth ADSR envelope
-  const env = ctx.createGain();
-  env.gain.setValueAtTime(0.0001, now);
-  env.gain.linearRampToValueAtTime(0.95, now + 0.048);
-  env.gain.exponentialRampToValueAtTime(0.72, now + 0.2);
-  env.gain.setValueAtTime(0.72, now + Math.max(0.22, durationSec - 0.24));
-  env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-  oscSaw.connect(sawGain);
-  oscTri.connect(triGain);
-  sawGain.connect(filter);
-  triGain.connect(filter);
-  filter.connect(env);
-  env.connect(masterGain);
-
-  oscSaw.start(now);
-  oscTri.start(now);
-
-  const stopTime = now + durationSec + 0.03;
-  oscSaw.stop(stopTime);
-  oscTri.stop(stopTime);
-
-  let stopped = false;
-  const stopNow = () => {
-    if (stopped) return;
-    stopped = true;
-    activeVoiceStop = null;
-    try {
-      const t = ctx.currentTime;
-      env.gain.cancelScheduledValues(t);
-      env.gain.setValueAtTime(Math.max(0.0001, env.gain.value), t);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-      oscSaw.stop(t + 0.045);
-      oscTri.stop(t + 0.045);
-    } catch {
-      // Ignore already-stopped nodes
-    }
-  };
-
-  activeVoiceStop = stopNow;
-
-  oscSaw.onended = () => {
-    if (activeVoiceStop === stopNow) {
+  const cancelPending = () => {
+    cancelled = true;
+    if (activeVoiceStop === cancelPending) {
       activeVoiceStop = null;
     }
-    oscSaw.disconnect();
-    oscTri.disconnect();
-    sawGain.disconnect();
-    triGain.disconnect();
-    filter.disconnect();
-    env.disconnect();
   };
+  activeVoiceStop = cancelPending;
+
+  const isCancelled = () => cancelled || token !== activePlayToken || (muted && !force);
+
+  const sample = findNearestSample(midi);
+  const targetFreq = midiToFrequency(midi);
+  const playbackRate = targetFreq / sample.rootFreq;
+
+  const cachedBuffer = sampleBuffers.get(sample.id);
+  if (cachedBuffer) {
+    startSampleVoice(ctx, cachedBuffer, playbackRate, durationSec, isCancelled);
+  } else {
+    loadSampleBuffer(ctx, sample).then((buffer) => {
+      if (isCancelled()) return;
+      if (buffer) {
+        startSampleVoice(ctx, buffer, playbackRate, durationSec, isCancelled);
+      } else {
+        startSynthFallbackVoice(ctx, midi, durationSec, isCancelled);
+      }
+    });
+    preloadHornSamples();
+  }
 
   return Math.round(durationSec * 1000);
 }

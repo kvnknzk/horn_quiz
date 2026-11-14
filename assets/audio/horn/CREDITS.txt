@@ -1,0 +1,6 @@
+French horn sustain samples in this directory are derived from:
+
+VSCO 2: Community Edition (Versilian Studios / Sam Gossner)
+Source: https://github.com/sgossner/VSCO-2-CE (Brass/F Horn/sus)
+License: CC0 1.0 Universal (Public Domain)
+Modifications: Trimmed to 2.5s, RMS loudness-normalized (-18 dBFS), and encoded as 96 kbps mono MP3.

@@ -15,7 +15,7 @@ import {
   unlockAudio,
 } from './audio.js';
 
-const AUTO_ADVANCE_MS = 1300;
+const AUTO_ADVANCE_MS = 1750;
 
 const KEY_TO_PITCH_CLASS = {
   c: 0,
@@ -185,7 +185,7 @@ export function createTranspositionQuiz({ onBack }) {
       state.playingPulseTimer = window.setTimeout(() => {
         els.staffCard.classList.remove('is-playing');
         state.playingPulseTimer = null;
-      }, Math.min(ms, 700));
+      }, Math.min(ms, 1300));
     }
   }
 
