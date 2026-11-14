@@ -90,7 +90,7 @@ export const CLEF_CONFIG = {
     id: 'bass',
     label: 'Bass',
     minMidi: 43, // G2
-    maxMidi: 64, // E4
+    maxMidi: 62, // D4
   },
 };
 
@@ -138,6 +138,28 @@ export function formatNoteWithOctave(note) {
   return `${formatNoteName(note.letter, note.accidental)}${note.octave}`;
 }
 
+export function getLedgerLineCount(letter, octave, clef) {
+  const diatonicStep = octave * 7 + DIATONIC_LETTERS.indexOf(letter);
+  // Bottom and top staff lines in diatonic steps:
+  // Treble: E4 (30) to F5 (38); Bass: G2 (18) to A3 (26)
+  const bottomLine = clef === 'bass' ? 18 : 30;
+  const topLine = clef === 'bass' ? 26 : 38;
+
+  if (diatonicStep < bottomLine - 1) {
+    return Math.floor((bottomLine - diatonicStep) / 2);
+  }
+  if (diatonicStep > topLine + 1) {
+    return Math.floor((diatonicStep - topLine) / 2);
+  }
+  return 0;
+}
+
+function weightForLedgerLines(ledgerLines) {
+  if (ledgerLines === 0) return 4;
+  if (ledgerLines === 1) return 1;
+  return 0.4;
+}
+
 function buildClefPool(clef) {
   const config = CLEF_CONFIG[clef] ?? CLEF_CONFIG.treble;
   const pool = [];
@@ -147,12 +169,15 @@ function buildClefPool(clef) {
       for (const accidental of VALID_ACCIDENTALS_FOR_LETTER[letter]) {
         const midi = noteToMidi(letter, accidental, octave);
         if (midi >= config.minMidi && midi <= config.maxMidi) {
+          const ledgerLines = getLedgerLineCount(letter, octave, clef);
           pool.push({
             letter,
             accidental,
             octave,
             midi,
             pitchClass: ((midi % 12) + 12) % 12,
+            ledgerLines,
+            weight: weightForLedgerLines(ledgerLines),
             id: `${letter}${accidental}${octave}`,
           });
         }
@@ -255,7 +280,7 @@ export function generateTranspositionQuestion({
     candidates = pool;
   }
 
-  const written = candidates[Math.floor(Math.random() * candidates.length)];
+  const written = pickWeightedCandidate(candidates);
   const concert = transposeWrittenToConcert(written, hornKey);
 
   return {
@@ -264,6 +289,21 @@ export function generateTranspositionQuestion({
     written,
     concert,
   };
+}
+
+function pickWeightedCandidate(candidates) {
+  let totalWeight = 0;
+  for (const item of candidates) {
+    totalWeight += item.weight ?? 1;
+  }
+  let threshold = Math.random() * totalWeight;
+  for (const item of candidates) {
+    threshold -= item.weight ?? 1;
+    if (threshold <= 0) {
+      return item;
+    }
+  }
+  return candidates[candidates.length - 1];
 }
 
 /**
