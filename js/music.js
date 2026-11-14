@@ -1,0 +1,295 @@
+/**
+ * Pitch-class math, extensible horn transposition logic, note generation,
+ * and VexFlow single-note SVG staff renderer.
+ */
+
+const DIATONIC_LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+
+const LETTER_TO_SEMITONE = {
+  C: 0,
+  D: 2,
+  E: 4,
+  F: 5,
+  G: 7,
+  A: 9,
+  B: 11,
+};
+
+const ACCIDENTAL_OFFSET = {
+  '': 0,
+  '#': 1,
+  b: -1,
+};
+
+const DISPLAY_ACCIDENTAL = {
+  '': '',
+  '#': '♯',
+  b: '♭',
+};
+
+const PITCH_CLASS_FALLBACK = [
+  { letter: 'C', accidental: '' },
+  { letter: 'C', accidental: '#' },
+  { letter: 'D', accidental: '' },
+  { letter: 'E', accidental: 'b' },
+  { letter: 'E', accidental: '' },
+  { letter: 'F', accidental: '' },
+  { letter: 'F', accidental: '#' },
+  { letter: 'G', accidental: '' },
+  { letter: 'A', accidental: 'b' },
+  { letter: 'A', accidental: '' },
+  { letter: 'B', accidental: 'b' },
+  { letter: 'B', accidental: '' },
+];
+
+/**
+ * Extensible registry of horn keys.
+ * `semitones` is sounding pitch minus written pitch.
+ * `diatonicSteps` is letter-name steps from written pitch to sounding pitch.
+ */
+export const HORN_KEYS = {
+  F: {
+    id: 'F',
+    label: 'F',
+    fullName: 'Horn in F',
+    semitones: -7,
+    diatonicSteps: -4,
+  },
+  Eb: {
+    id: 'Eb',
+    label: 'E♭',
+    fullName: 'Horn in E♭',
+    semitones: -9,
+    diatonicSteps: -5,
+  },
+};
+
+export const CLEF_CONFIG = {
+  treble: {
+    id: 'treble',
+    label: 'Treble',
+    minMidi: 55, // G3
+    maxMidi: 84, // C6
+  },
+  bass: {
+    id: 'bass',
+    label: 'Bass',
+    minMidi: 43, // G2
+    maxMidi: 64, // E4
+  },
+};
+
+const VALID_ACCIDENTALS_FOR_LETTER = {
+  C: ['', '#'],
+  D: ['', 'b', '#'],
+  E: ['', 'b'],
+  F: ['', '#'],
+  G: ['', 'b', '#'],
+  A: ['', 'b', '#'],
+  B: ['', 'b'],
+};
+
+export function noteToMidi(letter, accidental, octave) {
+  const base = LETTER_TO_SEMITONE[letter];
+  const offset = ACCIDENTAL_OFFSET[accidental] ?? 0;
+  return (octave + 1) * 12 + base + offset;
+}
+
+export function pitchClassFromParts(letter, accidental = '') {
+  const base = LETTER_TO_SEMITONE[letter];
+  if (base === undefined) return -1;
+  const offset = ACCIDENTAL_OFFSET[accidental] ?? 0;
+  return (((base + offset) % 12) + 12) % 12;
+}
+
+export function formatNoteName(letter, accidental = '') {
+  return `${letter}${DISPLAY_ACCIDENTAL[accidental] ?? ''}`;
+}
+
+export function formatNoteWithOctave(note) {
+  return `${formatNoteName(note.letter, note.accidental)}${note.octave}`;
+}
+
+function buildClefPool(clef) {
+  const config = CLEF_CONFIG[clef] ?? CLEF_CONFIG.treble;
+  const pool = [];
+
+  for (let octave = 2; octave <= 6; octave += 1) {
+    for (const letter of DIATONIC_LETTERS) {
+      for (const accidental of VALID_ACCIDENTALS_FOR_LETTER[letter]) {
+        const midi = noteToMidi(letter, accidental, octave);
+        if (midi >= config.minMidi && midi <= config.maxMidi) {
+          pool.push({
+            letter,
+            accidental,
+            octave,
+            midi,
+            pitchClass: ((midi % 12) + 12) % 12,
+            id: `${letter}${accidental}${octave}`,
+          });
+        }
+      }
+    }
+  }
+
+  return pool;
+}
+
+const CLEF_POOLS = {
+  treble: buildClefPool('treble'),
+  bass: buildClefPool('bass'),
+};
+
+/**
+ * Transpose a written note to sounding concert pitch for the given horn key.
+ */
+export function transposeWrittenToConcert(writtenNote, hornKeyId) {
+  const key = HORN_KEYS[hornKeyId] ?? HORN_KEYS.F;
+  const concertMidi = writtenNote.midi + key.semitones;
+  const concertPitchClass = ((concertMidi % 12) + 12) % 12;
+
+  const writtenLetterIdx = DIATONIC_LETTERS.indexOf(writtenNote.letter);
+  const totalSteps = writtenLetterIdx + key.diatonicSteps;
+  const concertLetterIdx = ((totalSteps % 7) + 7) % 7;
+  const concertLetter = DIATONIC_LETTERS[concertLetterIdx];
+  const octaveDelta = Math.floor(totalSteps / 7);
+  const theoreticalOctave = writtenNote.octave + octaveDelta;
+  const naturalMidi = noteToMidi(concertLetter, '', theoreticalOctave);
+  const accDiff = concertMidi - naturalMidi;
+
+  let displayLetter = concertLetter;
+  let displayAccidental = '';
+
+  const isOddEdgeAccidental =
+    (concertLetter === 'C' && accDiff === -1) ||
+    (concertLetter === 'F' && accDiff === -1) ||
+    (concertLetter === 'B' && accDiff === 1) ||
+    (concertLetter === 'E' && accDiff === 1);
+
+  if (accDiff === 0) {
+    displayAccidental = '';
+  } else if ((accDiff === 1 || accDiff === -1) && !isOddEdgeAccidental) {
+    displayAccidental = accDiff === 1 ? '#' : 'b';
+  } else {
+    const fallback = PITCH_CLASS_FALLBACK[concertPitchClass];
+    displayLetter = fallback.letter;
+    displayAccidental = fallback.accidental;
+  }
+
+  return {
+    midi: concertMidi,
+    pitchClass: concertPitchClass,
+    letter: displayLetter,
+    accidental: displayAccidental,
+    displayName: formatNoteName(displayLetter, displayAccidental),
+  };
+}
+
+/**
+ * Generate a random transposition question avoiding immediate repeats.
+ */
+export function generateTranspositionQuestion({
+  clef = 'treble',
+  hornKey = 'F',
+  previousWrittenId = null,
+  previousConcertPitchClass = null,
+} = {}) {
+  const pool = CLEF_POOLS[clef] ?? CLEF_POOLS.treble;
+
+  let candidates = pool.filter((note) => {
+    if (previousWrittenId && note.id === previousWrittenId) return false;
+    const concert = transposeWrittenToConcert(note, hornKey);
+    if (
+      previousConcertPitchClass !== null &&
+      concert.pitchClass === previousConcertPitchClass
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (candidates.length === 0) {
+    candidates = pool.filter((note) => note.id !== previousWrittenId);
+  }
+  if (candidates.length === 0) {
+    candidates = pool;
+  }
+
+  const written = candidates[Math.floor(Math.random() * candidates.length)];
+  const concert = transposeWrittenToConcert(written, hornKey);
+
+  return {
+    clef,
+    hornKey,
+    written,
+    concert,
+  };
+}
+
+/**
+ * Check whether the user's selected pitch class matches the expected concert pitch class.
+ * Enharmonic equivalents match automatically via pitch class equality.
+ */
+export function isEnharmonicMatch(userLetter, userAccidental, targetPitchClass) {
+  const userPitchClass = pitchClassFromParts(userLetter, userAccidental);
+  return userPitchClass !== -1 && userPitchClass === targetPitchClass;
+}
+
+/**
+ * Render a single written note on a VexFlow SVG staff inside `container`.
+ */
+export function renderSingleNote(container, note, clef = 'treble') {
+  container.innerHTML = '';
+
+  const VF = window.VexFlow;
+  if (!VF) {
+    const err = document.createElement('div');
+    err.className = 'staff-error';
+    err.textContent = 'Music notation library failed to load. Check your connection and reload.';
+    container.appendChild(err);
+    return;
+  }
+
+  const { Renderer, Stave, StaveNote, Accidental, Voice, Formatter } = VF;
+
+  const width = 280;
+  const height = 200;
+
+  const renderer = new Renderer(container, Renderer.Backends.SVG);
+  renderer.resize(width, height);
+  const context = renderer.getContext();
+
+  const staveWidth = 228;
+  const staveX = (width - staveWidth) / 2;
+  const staveY = 46;
+
+  const stave = new Stave(staveX, staveY, staveWidth);
+  stave.addClef(clef);
+  stave.setContext(context).draw();
+
+  const vexKey = `${note.letter.toLowerCase()}${note.accidental}/${note.octave}`;
+  const staveNote = new StaveNote({
+    keys: [vexKey],
+    clef,
+    duration: 'w',
+    alignCenter: true,
+  });
+
+  if (note.accidental) {
+    staveNote.addModifier(new Accidental(note.accidental), 0);
+  }
+
+  const voice = new Voice({ numBeats: 4, beatValue: 4 });
+  voice.addTickables([staveNote]);
+
+  new Formatter().joinVoices([voice]).format([voice], staveWidth - 88);
+  voice.draw(context, stave);
+
+  const svg = container.querySelector('svg');
+  if (svg) {
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+  }
+}
