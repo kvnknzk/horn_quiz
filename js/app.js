@@ -9,6 +9,7 @@ import { createFingeringQuiz } from './fingering.js';
 const views = {
   landing: document.getElementById('view-landing'),
   transposition: document.getElementById('view-transposition'),
+  fingering: document.getElementById('view-fingering'),
 };
 
 const quizControllers = {};
@@ -26,9 +27,9 @@ function navigateTo(route) {
     controller.leave?.();
   }
 
-  if (route === 'transposition') {
-    showView('transposition');
-    quizControllers.transposition.enter();
+  if (route === 'transposition' || route === 'fingering') {
+    showView(route);
+    quizControllers[route].enter();
     return;
   }
 
@@ -39,12 +40,20 @@ function init() {
   quizControllers.transposition = createTranspositionQuiz({
     onBack: () => navigateTo('landing'),
   });
-  quizControllers.fingering = createFingeringQuiz();
+  quizControllers.fingering = createFingeringQuiz({
+    onBack: () => navigateTo('landing'),
+  });
 
   const btnTransposition = document.getElementById('btn-launch-transposition');
   btnTransposition?.addEventListener('click', () => {
     unlockAudio();
     navigateTo('transposition');
+  });
+
+  const btnFingering = document.getElementById('btn-launch-fingering');
+  btnFingering?.addEventListener('click', () => {
+    unlockAudio();
+    navigateTo('fingering');
   });
 
   showView('landing');

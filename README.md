@@ -24,9 +24,9 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   ├── js/
   │   ├── app.js            # View router & shared state
   │   ├── audio.js          # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
-  │   ├── music.js          # Pitch-class math, transposition logic, VexFlow staff renderer
+  │   ├── music.js          # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
   │   ├── transposition.js  # Quiz 1: Transposition quiz module
-  │   └── fingering.js      # Quiz 2: Fingering quiz module (future)
+  │   └── fingering.js      # Quiz 2: Fingering quiz module
   ├── wrangler.jsonc        # Cloudflare Workers Static Assets config
   └── README.md
   ```
@@ -35,7 +35,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 - **Mobile-first, zero scrolling:** Designed primarily for mobile portrait screens (e.g., Pixel 11 Pro Chrome). Every view fits within `100dvh` (`overflow: hidden`) with large, thumb-friendly touch targets and minimal text.
 - **Landing Page:** Clean title and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
   1. **Transposition** (Quiz 1)
-  2. **Fingering** (Quiz 2 — coming later)
+  2. **Fingering** (Quiz 2)
 - **Audio Playback (Web Audio API):**
   - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline).
   - Unlocks `AudioContext` and preloads samples on the user's first tap (e.g., launching a quiz from the landing page) to comply with mobile browser autoplay policies.
@@ -45,23 +45,30 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 - **Display:** Renders one random note on a single staff using VexFlow.
 - **Controls / Switchers (top bar):**
   - **Back** button to return to the landing page.
-  - **Clef switcher:** Treble (`G` clef, default) or Bass (`F` clef).
+  - **Clef switcher:** `Mix` (default), `Treble` (`G` clef), or `Bass` (`F` clef).
   - **Key switcher:** Horn in `F` (default, sounds a perfect 5th lower) or Horn in `E♭` (`Es`, sounds a major 6th lower). Designed to be easily extensible for additional horn keys later.
   - **Mute/Unmute** toggle button for audio playback.
 - **Answer Input:**
-  - 7 note-name buttons: `A`, `B`, `C`, `D`, `E`, `F`, `G`.
-  - 2 accidental toggle buttons: `♭` (flat) and `♯` (sharp) — tapping an active accidental toggles it off (natural).
-  - **Submit** button (displays the currently selected concert pitch, e.g., `B♭`).
+  - 12-note Northern European chromatic grid (`C`, `Cis/Des`, `D`, `Dis/Es`, `E`, `F`, `Fis/Ges`, `G`, `Gis/As`, `A`, `Ais/B`, `H`).
+  - **Submit** button (displays the currently selected concert pitch).
 - **Grading, Audio & Feedback:**
   - User answers in **concert pitch** (pitch class only; octave is not required).
-  - **Enharmonic equivalents are accepted** as correct (e.g., `C♯` and `D♭` both match).
-  - When unmuted, plays the **sounding concert pitch** when a new question appears and again when the answer is revealed (tapping the staff replays it).
-  - After submitting, displays **Correct** or **Wrong** along with the expected concert-pitch answer:
-    - On **Correct**: briefly shows feedback and auto-advances (or allows tapping **Next** immediately).
-    - On **Wrong**: shows the right answer and waits for the user to tap **Next**.
+  - **Enharmonic equivalents are accepted** as correct.
+  - When unmuted, plays the **sounding concert pitch** when a new question appears and on submit (tapping the staff replays it).
+  - After submitting:
+    - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, and auto-advances (or allows tapping **Next** immediately).
+    - On **Wrong**: prompts the user to **Retry** or **Show Answer** without immediately revealing the answer; tapping **Show Answer** displays the concert pitch name and acceptable `B` and `F` fingerings.
 
-### Quiz 2: Fingering *(Planned)*
-- To be designed and implemented in a future iteration.
+### Quiz 2: Fingering
+- **Display & Top Bar:** Same single-note VexFlow staff, `Mix` / `Treble` / `Bass` clef switcher, Horn key switcher (`F` / `E♭`), audio replay, and mute toggle as Quiz 1.
+- **Answer Input:**
+  - 5-button, 4-column fingering plate:
+    - Column 1 (2 rows): `B` (German B♭ horn side) and `F` (F horn side).
+    - Columns 2–4 (1 row each): toggleable valve buttons `1`, `2`, `3` (leave all off for open `0`).
+  - **Submit** button showing the selected side and valve combination (e.g., `Submit B 12`, `Submit F 0`).
+- **Grading & Feedback:**
+  - Accepts any standard primary or alternate `B` / `F` fingering for the sounding pitch.
+  - Uses the same **Wrong → Retry / Show Answer** flow and displays the concert pitch name plus all acceptable `B` and `F` fingerings when revealed.
 
 ---
 

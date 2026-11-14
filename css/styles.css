@@ -525,25 +525,45 @@ button:focus-visible {
 
 .feedback-banner {
   flex-shrink: 0;
-  height: 44px;
+  height: 56px;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0 12px;
+  gap: 2px;
+  padding: 4px 12px;
   position: relative;
   overflow: hidden;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.feedback-text {
+.feedback-main {
   font-size: 0.88rem;
   font-weight: 700;
+  line-height: 1.2;
   text-align: center;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.feedback-sub {
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.9;
+  text-align: center;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feedback-sub[hidden] {
+  display: none;
 }
 
 .feedback-banner.is-correct {
@@ -558,6 +578,12 @@ button:focus-visible {
   color: var(--wrong-ink);
 }
 
+.feedback-banner.is-answer {
+  background-color: var(--brass-tint);
+  border-color: var(--brass);
+  color: var(--brass-strong);
+}
+
 .feedback-banner.is-correct::after {
   content: '';
   position: absolute;
@@ -568,7 +594,7 @@ button:focus-visible {
   background-color: var(--correct-ink);
   opacity: 0.35;
   transform-origin: left;
-  animation: auto-advance-progress 1.3s linear forwards;
+  animation: auto-advance-progress 2.2s linear forwards;
 }
 
 @keyframes auto-advance-progress {
@@ -580,7 +606,7 @@ button:focus-visible {
   }
 }
 
-/* Answer Keypad (12-Note Chromatic Grid) */
+/* Answer Keypad (12-Note Chromatic Grid & 4-Column Fingering Plate) */
 
 .answer-pad {
   flex-shrink: 0;
@@ -592,6 +618,13 @@ button:focus-visible {
 .chromatic-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.fingering-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, clamp(52px, 7.6dvh, 66px));
   gap: 8px;
 }
 
@@ -619,6 +652,30 @@ button:focus-visible {
   line-height: 1.12;
 }
 
+.side-btn {
+  grid-column: 1;
+  min-height: 0;
+  height: auto;
+  font-size: 1.16rem;
+  background-color: #f3ede0;
+  border-color: #dbd2be;
+}
+
+.side-b {
+  grid-row: 1;
+}
+
+.side-f {
+  grid-row: 2;
+}
+
+.valve-btn {
+  grid-row: 1 / -1;
+  min-height: 0;
+  height: auto;
+  font-size: 1.45rem;
+}
+
 .pc-sharp,
 .pc-flat {
   font-size: 0.84rem;
@@ -635,7 +692,8 @@ button:focus-visible {
   border-color: var(--border-strong);
 }
 
-.pc-btn.is-chromatic:not(:disabled):hover {
+.pc-btn.is-chromatic:not(:disabled):hover,
+.side-btn:not(:disabled):hover {
   background-color: #ebe3d1;
 }
 
@@ -645,7 +703,8 @@ button:focus-visible {
 }
 
 .key-btn.is-selected,
-.pc-btn.is-chromatic.is-selected {
+.pc-btn.is-chromatic.is-selected,
+.side-btn.is-selected {
   background-color: var(--brass-tint);
   border-color: var(--brass);
   color: var(--brass-strong);
@@ -661,8 +720,11 @@ button:focus-visible {
   cursor: default;
 }
 
-.primary-action-btn {
+.action-bar {
   margin-top: 2px;
+}
+
+.primary-action-btn {
   width: 100%;
   min-height: 52px;
   height: clamp(50px, 7.2dvh, 58px);
@@ -694,6 +756,10 @@ button:focus-visible {
   cursor: not-allowed;
 }
 
+.primary-action-btn[hidden] {
+  display: none;
+}
+
 .primary-action-btn.is-next-mode {
   background-color: var(--brass-strong);
   color: #ffffff;
@@ -701,6 +767,55 @@ button:focus-visible {
 
 .primary-action-btn.is-next-mode:hover {
   background-color: var(--brass);
+}
+
+.wrong-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wrong-actions[hidden] {
+  display: none;
+}
+
+.action-btn-retry,
+.action-btn-show {
+  min-height: 52px;
+  height: clamp(50px, 7.2dvh, 58px);
+  border-radius: var(--radius-md);
+  font-size: 0.98rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.action-btn-retry {
+  background-color: var(--ink-primary);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(28, 27, 24, 0.16);
+}
+
+.action-btn-retry:hover {
+  background-color: #2f2d28;
+}
+
+.action-btn-show {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-key);
+}
+
+.action-btn-show:hover {
+  background-color: var(--bg-key-hover);
+}
+
+.action-btn-retry:active,
+.action-btn-show:active {
+  transform: translateY(1px);
 }
 
 /* Compact screen adjustment (e.g. 360x640) */
@@ -715,15 +830,29 @@ button:focus-visible {
   }
 
   .feedback-banner {
-    height: 38px;
+    height: 48px;
+  }
+
+  .feedback-main {
+    font-size: 0.82rem;
+  }
+
+  .feedback-sub {
+    font-size: 0.74rem;
   }
 
   .answer-pad {
     gap: 6px;
   }
 
-  .chromatic-grid {
+  .chromatic-grid,
+  .fingering-grid,
+  .wrong-actions {
     gap: 6px;
+  }
+
+  .fingering-grid {
+    grid-template-rows: repeat(2, 50px);
   }
 
   .key-btn {
@@ -732,12 +861,20 @@ button:focus-visible {
     font-size: 1.12rem;
   }
 
+  .side-btn,
+  .valve-btn {
+    min-height: 0;
+    height: auto;
+  }
+
   .pc-sharp,
   .pc-flat {
     font-size: 0.8rem;
   }
 
-  .primary-action-btn {
+  .primary-action-btn,
+  .action-btn-retry,
+  .action-btn-show {
     min-height: 46px;
     height: 48px;
   }

@@ -41,15 +41,14 @@
             <span class="quiz-card-arrow" aria-hidden="true">→</span>
           </button>
 
-          <button id="btn-launch-fingering" class="quiz-card quiz-card-disabled" type="button" data-quiz="fingering" disabled aria-disabled="true">
+          <button id="btn-launch-fingering" class="quiz-card" type="button" data-quiz="fingering">
             <span class="quiz-card-num" aria-hidden="true">02</span>
             <span class="quiz-card-body">
-              <span class="quiz-card-title">
-                Fingering
-                <span class="badge-soon">Soon</span>
-              </span>
-              <span class="quiz-card-desc">Double horn F / B♭ valve combinations</span>
+              <span class="quiz-card-title">Fingering</span>
+              <span class="quiz-card-desc">Read written staff notes &amp; enter double horn fingerings</span>
+              <span class="quiz-card-meta">F &amp; B Horn • Treble &amp; Bass</span>
             </span>
+            <span class="quiz-card-arrow" aria-hidden="true">→</span>
           </button>
         </nav>
 
@@ -113,7 +112,8 @@
       </div>
 
       <div id="feedback-banner" class="feedback-banner" role="status" aria-live="polite">
-        <span id="feedback-text" class="feedback-text"></span>
+        <span id="feedback-text" class="feedback-main"></span>
+        <span id="feedback-sub" class="feedback-sub" hidden></span>
       </div>
 
       <div class="answer-pad" aria-label="Concert pitch answer controls">
@@ -147,9 +147,94 @@
           <button id="btn-pc-11" class="key-btn pc-btn is-natural" type="button" data-pc="11" data-label="H" aria-pressed="false">H</button>
         </div>
 
-        <button id="btn-submit-next" class="primary-action-btn" type="button" disabled>
-          <span id="submit-btn-label">Select a note</span>
+        <div class="action-bar">
+          <button id="btn-submit-next" class="primary-action-btn" type="button" disabled>
+            <span id="submit-btn-label">Select a note</span>
+          </button>
+          <div id="wrong-actions" class="wrong-actions" hidden>
+            <button id="btn-retry" class="action-btn-retry" type="button">Retry</button>
+            <button id="btn-show-answer" class="action-btn-show" type="button">Show Answer</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz 2: Fingering View -->
+    <section id="view-fingering" class="view view-quiz" aria-label="Fingering Quiz" hidden>
+      <header class="quiz-topbar">
+        <button id="btn-fingering-back-home" class="icon-btn" type="button" aria-label="Back to quizzes" title="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
         </button>
+
+        <div class="topbar-controls">
+          <div id="fingering-clef-switcher" class="segmented-control" role="group" aria-label="Clef">
+            <button id="btn-fingering-clef-random" class="seg-btn is-active" type="button" data-clef="random" aria-pressed="true">Mix</button>
+            <button id="btn-fingering-clef-treble" class="seg-btn" type="button" data-clef="treble" aria-pressed="false">Treble</button>
+            <button id="btn-fingering-clef-bass" class="seg-btn" type="button" data-clef="bass" aria-pressed="false">Bass</button>
+          </div>
+
+          <div id="fingering-key-switcher" class="segmented-control" role="group" aria-label="Horn key">
+            <!-- Populated dynamically from HORN_KEYS for extensibility -->
+          </div>
+        </div>
+
+        <button id="btn-fingering-mute-toggle" class="icon-btn" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute / Unmute">
+          <svg class="icon-unmuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg class="icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="quiz-status-row">
+        <span id="fingering-prompt-label" class="prompt-label">Fingering for <strong id="fingering-key-context-label">Horn in F</strong></span>
+        <span id="fingering-score" class="score-pill" aria-live="polite">0 / 0</span>
+      </div>
+
+      <div class="staff-stage-wrap">
+        <button id="fingering-staff-replay-btn" class="staff-card" type="button" aria-label="Musical staff showing written note. Tap to play sounding concert pitch.">
+          <div id="fingering-staff-render" class="staff-render" aria-hidden="true"></div>
+          <span id="fingering-staff-replay-hint" class="staff-replay-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <span id="fingering-staff-hint-text">Tap staff to hear</span>
+          </span>
+        </button>
+      </div>
+
+      <div id="fingering-feedback-banner" class="feedback-banner" role="status" aria-live="polite">
+        <span id="fingering-feedback-text" class="feedback-main"></span>
+        <span id="fingering-feedback-sub" class="feedback-sub" hidden></span>
+      </div>
+
+      <div class="answer-pad" aria-label="Double horn fingering answer controls">
+        <div id="fingering-grid" class="fingering-grid" role="group" aria-label="Horn side and valves">
+          <button id="btn-horn-b" class="key-btn side-btn side-b" type="button" data-side="B" aria-pressed="false" aria-label="B horn (Bb side)">B</button>
+          <button id="btn-horn-f" class="key-btn side-btn side-f" type="button" data-side="F" aria-pressed="false" aria-label="F horn (F side)">F</button>
+          <button id="btn-valve-1" class="key-btn valve-btn" type="button" data-valve="1" aria-pressed="false" aria-label="Valve 1">1</button>
+          <button id="btn-valve-2" class="key-btn valve-btn" type="button" data-valve="2" aria-pressed="false" aria-label="Valve 2">2</button>
+          <button id="btn-valve-3" class="key-btn valve-btn" type="button" data-valve="3" aria-pressed="false" aria-label="Valve 3">3</button>
+        </div>
+
+        <div class="action-bar">
+          <button id="btn-fingering-submit-next" class="primary-action-btn" type="button" disabled>
+            <span id="fingering-submit-btn-label">Select B or F</span>
+          </button>
+          <div id="fingering-wrong-actions" class="wrong-actions" hidden>
+            <button id="btn-fingering-retry" class="action-btn-retry" type="button">Retry</button>
+            <button id="btn-fingering-show-answer" class="action-btn-show" type="button">Show Answer</button>
+          </div>
+        </div>
       </div>
     </section>
   </div>

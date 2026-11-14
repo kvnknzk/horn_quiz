@@ -5,6 +5,7 @@
 import {
   GERMAN_PITCH_CLASSES,
   HORN_KEYS,
+  formatFingeringSummary,
   generateTranspositionQuestion,
   renderSingleNote,
 } from './music.js';
@@ -15,7 +16,7 @@ import {
   unlockAudio,
 } from './audio.js';
 
-const AUTO_ADVANCE_MS = 1750;
+const AUTO_ADVANCE_MS = 2200;
 
 const KEY_TO_PITCH_CLASS = {
   c: 0,
@@ -42,9 +43,13 @@ export function createTranspositionQuiz({ onBack }) {
     staffHintText: document.getElementById('staff-hint-text'),
     feedbackBanner: document.getElementById('feedback-banner'),
     feedbackText: document.getElementById('feedback-text'),
+    feedbackSub: document.getElementById('feedback-sub'),
     pcButtons: Array.from(document.querySelectorAll('.pc-btn[data-pc]')),
     btnSubmitNext: document.getElementById('btn-submit-next'),
     submitBtnLabel: document.getElementById('submit-btn-label'),
+    wrongActions: document.getElementById('wrong-actions'),
+    btnRetry: document.getElementById('btn-retry'),
+    btnShowAnswer: document.getElementById('btn-show-answer'),
   };
 
   const state = {
@@ -52,7 +57,9 @@ export function createTranspositionQuiz({ onBack }) {
     clef: 'random',
     hornKey: 'F',
     selectedPitchClass: null,
-    phase: 'answering', // 'answering' | 'revealed'
+    phase: 'answering', // 'answering' | 'wrong' | 'revealed'
+    questionGraded: false,
+    hadWrongAttempt: false,
     currentQuestion: null,
     previousWrittenId: null,
     previousConcertPitchClass: null,
@@ -142,7 +149,7 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   function syncInputUI() {
-    const isLocked = state.phase === 'revealed';
+    const isLocked = state.phase !== 'answering';
 
     for (const btn of els.pcButtons) {
       const pc = Number(btn.dataset.pc);
@@ -151,6 +158,15 @@ export function createTranspositionQuiz({ onBack }) {
       btn.setAttribute('aria-pressed', String(active));
       btn.disabled = isLocked;
     }
+
+    if (state.phase === 'wrong') {
+      els.btnSubmitNext.hidden = true;
+      els.wrongActions.hidden = false;
+      return;
+    }
+
+    els.wrongActions.hidden = true;
+    els.btnSubmitNext.hidden = false;
 
     if (state.phase === 'revealed') {
       els.btnSubmitNext.disabled = false;
@@ -170,8 +186,22 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   function clearFeedback() {
-    els.feedbackBanner.classList.remove('is-correct', 'is-wrong');
+    els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
     els.feedbackText.textContent = '';
+    els.feedbackSub.textContent = '';
+    els.feedbackSub.hidden = true;
+  }
+
+  function showAnswerBanner(mode) {
+    if (!state.currentQuestion) return;
+    const { concert } = state.currentQuestion;
+    const prefix = mode === 'correct' ? 'Correct' : 'Answer';
+
+    els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
+    els.feedbackBanner.classList.add(mode === 'correct' ? 'is-correct' : 'is-answer');
+    els.feedbackText.textContent = `${prefix} — Concert ${concert.germanFeedbackWithOctave}`;
+    els.feedbackSub.textContent = formatFingeringSummary(concert.midi);
+    els.feedbackSub.hidden = false;
   }
 
   function playCurrentPitch({ force = false } = {}) {
@@ -192,6 +222,8 @@ export function createTranspositionQuiz({ onBack }) {
   function loadNextQuestion({ playAudio = true } = {}) {
     clearTimers();
     state.phase = 'answering';
+    state.questionGraded = false;
+    state.hadWrongAttempt = false;
     state.selectedPitchClass = null;
     clearFeedback();
 
@@ -245,21 +277,29 @@ export function createTranspositionQuiz({ onBack }) {
     }
 
     unlockAudio();
-    state.phase = 'revealed';
-    state.totalCount += 1;
+
+    if (!state.questionGraded) {
+      state.totalCount += 1;
+      state.questionGraded = true;
+    }
 
     const { concert } = state.currentQuestion;
     const correct = state.selectedPitchClass === concert.pitchClass;
 
     if (correct) {
-      state.correctCount += 1;
-      els.feedbackBanner.classList.remove('is-wrong');
-      els.feedbackBanner.classList.add('is-correct');
-      els.feedbackText.textContent = `Correct — ${concert.germanFeedbackLabel}`;
+      state.phase = 'revealed';
+      if (!state.hadWrongAttempt) {
+        state.correctCount += 1;
+      }
+      showAnswerBanner('correct');
     } else {
-      els.feedbackBanner.classList.remove('is-correct');
+      state.hadWrongAttempt = true;
+      state.phase = 'wrong';
+      els.feedbackBanner.classList.remove('is-correct', 'is-answer');
       els.feedbackBanner.classList.add('is-wrong');
-      els.feedbackText.textContent = `Wrong — Answer: ${concert.germanFeedbackLabel}`;
+      els.feedbackText.textContent = 'Wrong — try again or show the answer';
+      els.feedbackSub.textContent = '';
+      els.feedbackSub.hidden = true;
     }
 
     syncTopControlsUI();
@@ -278,10 +318,27 @@ export function createTranspositionQuiz({ onBack }) {
     }
   }
 
+  function handleRetry() {
+    if (state.phase !== 'wrong') return;
+    clearTimers();
+    state.phase = 'answering';
+    state.selectedPitchClass = null;
+    clearFeedback();
+    syncInputUI();
+  }
+
+  function handleShowAnswer() {
+    if (state.phase !== 'wrong' || !state.currentQuestion) return;
+    unlockAudio();
+    state.phase = 'revealed';
+    showAnswerBanner('answer');
+    syncInputUI();
+  }
+
   function handleSubmitOrNext() {
     if (state.phase === 'answering') {
       handleSubmit();
-    } else {
+    } else if (state.phase === 'revealed') {
       unlockAudio();
       loadNextQuestion({ playAudio: true });
     }
@@ -318,8 +375,15 @@ export function createTranspositionQuiz({ onBack }) {
     }
 
     if (event.key === 'Enter') {
+      if (event.target === els.btnRetry || event.target === els.btnShowAnswer) {
+        return;
+      }
       event.preventDefault();
-      handleSubmitOrNext();
+      if (state.phase === 'wrong') {
+        handleRetry();
+      } else {
+        handleSubmitOrNext();
+      }
       return;
     }
 
@@ -350,6 +414,8 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   els.btnSubmitNext.addEventListener('click', handleSubmitOrNext);
+  els.btnRetry.addEventListener('click', handleRetry);
+  els.btnShowAnswer.addEventListener('click', handleShowAnswer);
   window.addEventListener('keydown', handleKeyDown);
 
   return {

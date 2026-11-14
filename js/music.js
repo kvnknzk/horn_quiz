@@ -230,21 +230,35 @@ export function transposeWrittenToConcert(writtenNote, hornKeyId) {
   }
 
   const germanName = formatGermanNoteName(displayLetter, displayAccidental);
+  const concertOctave =
+    Math.round(
+      (concertMidi -
+        (LETTER_TO_SEMITONE[displayLetter] +
+          (ACCIDENTAL_OFFSET[displayAccidental] ?? 0))) /
+        12
+    ) - 1;
+  const germanNameWithOctave = `${germanName}${concertOctave}`;
+
   const pcInfo = GERMAN_PITCH_CLASSES[concertPitchClass];
   let germanFeedbackLabel = germanName;
+  let germanFeedbackWithOctave = germanNameWithOctave;
   if (pcInfo?.flat) {
     const partner = germanName === pcInfo.sharp ? pcInfo.flat : pcInfo.sharp;
     germanFeedbackLabel = `${germanName} (${partner})`;
+    germanFeedbackWithOctave = `${germanName}${concertOctave} (${partner}${concertOctave})`;
   }
 
   return {
     midi: concertMidi,
+    octave: concertOctave,
     pitchClass: concertPitchClass,
     letter: displayLetter,
     accidental: displayAccidental,
     displayName: formatNoteName(displayLetter, displayAccidental),
     germanName,
+    germanNameWithOctave,
     germanFeedbackLabel,
+    germanFeedbackWithOctave,
   };
 }
 
@@ -313,6 +327,91 @@ function pickWeightedCandidate(candidates) {
 export function isEnharmonicMatch(userLetter, userAccidental, targetPitchClass) {
   const userPitchClass = pitchClassFromParts(userLetter, userAccidental);
   return userPitchClass !== -1 && userPitchClass === targetPitchClass;
+}
+
+/**
+ * Standard F/B (Bb) double horn fingerings keyed by concert MIDI pitch.
+ * Covers concert Bb1 (34) through F5 (77) across all treble & bass horn keys.
+ */
+export const HORN_FINGERINGS = {
+  34: { B: ['0'], F: [] },
+  35: { B: [], F: ['123'] },
+  36: { B: [], F: ['13'] },
+  37: { B: [], F: ['23'] },
+  38: { B: [], F: ['12'] },
+  39: { B: [], F: ['1'] },
+  40: { B: ['123'], F: ['2'] },
+  41: { B: ['13'], F: ['0'] },
+  42: { B: ['23'], F: ['123'] },
+  43: { B: ['12'], F: ['13'] },
+  44: { B: ['1'], F: ['23'] },
+  45: { B: ['2'], F: ['12'] },
+  46: { B: ['0'], F: ['1'] },
+  47: { B: ['123'], F: ['2'] },
+  48: { B: ['13'], F: ['0'] },
+  49: { B: ['23'], F: ['23'] },
+  50: { B: ['12'], F: ['12'] },
+  51: { B: ['1'], F: ['1'] },
+  52: { B: ['2'], F: ['2'] },
+  53: { B: ['0'], F: ['0'] },
+  54: { B: ['23'], F: ['12'] },
+  55: { B: ['12'], F: ['1'] },
+  56: { B: ['1'], F: ['2'] },
+  57: { B: ['2'], F: ['0'] },
+  58: { B: ['0'], F: ['1'] },
+  59: { B: ['12'], F: ['2'] },
+  60: { B: ['1'], F: ['0'] },
+  61: { B: ['2'], F: ['23'] },
+  62: { B: ['0'], F: ['12'] },
+  63: { B: ['1'], F: ['1'] },
+  64: { B: ['2'], F: ['2'] },
+  65: { B: ['0'], F: ['0'] },
+  66: { B: ['23'], F: ['12', '2'] },
+  67: { B: ['12'], F: ['0', '1'] },
+  68: { B: ['1'], F: ['2'] },
+  69: { B: ['2'], F: ['0'] },
+  70: { B: ['0'], F: ['1'] },
+  71: { B: ['2', '12'], F: ['2'] },
+  72: { B: ['0', '1'], F: ['0'] },
+  73: { B: ['2', '23'], F: ['23', '12'] },
+  74: { B: ['0', '12'], F: ['12', '1'] },
+  75: { B: ['1'], F: ['1', '2'] },
+  76: { B: ['2'], F: ['2', '0'] },
+  77: { B: ['0'], F: ['0'] },
+};
+
+export function normalizeValves(valves) {
+  const digits = Array.from(valves ?? [])
+    .map((v) => Number(v))
+    .filter((v) => v === 1 || v === 2 || v === 3);
+  const uniqueSorted = Array.from(new Set(digits)).sort((a, b) => a - b);
+  return uniqueSorted.length > 0 ? uniqueSorted.join('') : '0';
+}
+
+export function getFingeringsForMidi(concertMidi) {
+  const entry = HORN_FINGERINGS[concertMidi];
+  if (!entry) {
+    return { B: [], F: [] };
+  }
+  return {
+    B: [...entry.B],
+    F: [...entry.F],
+  };
+}
+
+export function isFingeringMatch(concertMidi, side, valves) {
+  if (side !== 'B' && side !== 'F') return false;
+  const entry = HORN_FINGERINGS[concertMidi];
+  if (!entry) return false;
+  const normalized = normalizeValves(valves);
+  return entry[side].includes(normalized);
+}
+
+export function formatFingeringSummary(concertMidi) {
+  const { B, F } = getFingeringsForMidi(concertMidi);
+  const bText = B.length > 0 ? B.join(' / ') : '—';
+  const fText = F.length > 0 ? F.join(' / ') : '—';
+  return `B: ${bText}  ·  F: ${fText}`;
 }
 
 /**
