@@ -580,7 +580,7 @@ button:focus-visible {
   }
 }
 
-/* Answer Keypad */
+/* Answer Keypad (12-Note Chromatic Grid) */
 
 .answer-pad {
   flex-shrink: 0;
@@ -589,31 +589,15 @@ button:focus-visible {
   gap: 8px;
 }
 
-.note-grid-top {
+.chromatic-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 
-.note-grid-bottom {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  width: 78%;
-  margin: 0 auto;
-}
-
-.accidental-row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  width: 62%;
-  margin: 0 auto;
-}
-
 .key-btn {
-  min-height: 48px;
-  height: clamp(46px, 6.8dvh, 56px);
+  min-height: 50px;
+  height: clamp(50px, 7.2dvh, 62px);
   border-radius: var(--radius-md);
   background-color: var(--bg-key);
   border: 1px solid var(--border-subtle);
@@ -627,9 +611,32 @@ button:focus-visible {
   transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
+.pc-btn.is-chromatic {
+  flex-direction: column;
+  gap: 1px;
+  background-color: #f3ede0;
+  border-color: #dbd2be;
+  line-height: 1.12;
+}
+
+.pc-sharp,
+.pc-flat {
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pc-flat {
+  color: var(--ink-secondary);
+}
+
 .key-btn:not(:disabled):hover {
   background-color: var(--bg-key-hover);
   border-color: var(--border-strong);
+}
+
+.pc-btn.is-chromatic:not(:disabled):hover {
+  background-color: #ebe3d1;
 }
 
 .key-btn:not(:disabled):active {
@@ -637,18 +644,16 @@ button:focus-visible {
   box-shadow: var(--shadow-key-active);
 }
 
-.key-btn.is-selected {
+.key-btn.is-selected,
+.pc-btn.is-chromatic.is-selected {
   background-color: var(--brass-tint);
   border-color: var(--brass);
   color: var(--brass-strong);
   box-shadow: 0 2px 0 rgba(143, 96, 20, 0.35);
 }
 
-.acc-btn {
-  min-height: 44px;
-  height: clamp(44px, 6.2dvh, 52px);
-  font-size: 1.38rem;
-  font-weight: 600;
+.key-btn.is-selected .pc-flat {
+  color: var(--brass-strong);
 }
 
 .key-btn:disabled {
@@ -717,21 +722,19 @@ button:focus-visible {
     gap: 6px;
   }
 
-  .note-grid-top,
-  .note-grid-bottom,
-  .accidental-row {
+  .chromatic-grid {
     gap: 6px;
   }
 
   .key-btn {
-    min-height: 42px;
-    height: 44px;
-    font-size: 1.1rem;
+    min-height: 46px;
+    height: 48px;
+    font-size: 1.12rem;
   }
 
-  .acc-btn {
-    min-height: 40px;
-    height: 40px;
+  .pc-sharp,
+  .pc-flat {
+    font-size: 0.8rem;
   }
 
   .primary-action-btn {
@@ -744,13 +747,5 @@ button:focus-visible {
   .seg-btn {
     padding: 0 8px;
     font-size: 0.74rem;
-  }
-
-  .note-grid-bottom {
-    width: 82%;
-  }
-
-  .accidental-row {
-    width: 68%;
   }
 }

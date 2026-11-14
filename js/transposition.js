@@ -1,12 +1,11 @@
 /**
- * Quiz 1: Transposition quiz module.
+ * Quiz 1: Transposition quiz module (Northern European 12-note chromatic grid).
  */
 
 import {
+  GERMAN_PITCH_CLASSES,
   HORN_KEYS,
-  formatNoteName,
   generateTranspositionQuestion,
-  isEnharmonicMatch,
   renderSingleNote,
 } from './music.js';
 import {
@@ -17,6 +16,17 @@ import {
 } from './audio.js';
 
 const AUTO_ADVANCE_MS = 1300;
+
+const KEY_TO_PITCH_CLASS = {
+  c: 0,
+  d: 2,
+  e: 4,
+  f: 5,
+  g: 7,
+  a: 9,
+  b: 10, // German B = Bb
+  h: 11, // German H = B natural
+};
 
 export function createTranspositionQuiz({ onBack }) {
   const els = {
@@ -32,18 +42,16 @@ export function createTranspositionQuiz({ onBack }) {
     staffHintText: document.getElementById('staff-hint-text'),
     feedbackBanner: document.getElementById('feedback-banner'),
     feedbackText: document.getElementById('feedback-text'),
-    noteButtons: Array.from(document.querySelectorAll('.note-btn[data-note]')),
-    accButtons: Array.from(document.querySelectorAll('.acc-btn[data-acc]')),
+    pcButtons: Array.from(document.querySelectorAll('.pc-btn[data-pc]')),
     btnSubmitNext: document.getElementById('btn-submit-next'),
     submitBtnLabel: document.getElementById('submit-btn-label'),
   };
 
   const state = {
     active: false,
-    clef: 'treble',
+    clef: 'random',
     hornKey: 'F',
-    selectedLetter: null,
-    selectedAccidental: '',
+    selectedPitchClass: null,
     phase: 'answering', // 'answering' | 'revealed'
     currentQuestion: null,
     previousWrittenId: null,
@@ -136,15 +144,9 @@ export function createTranspositionQuiz({ onBack }) {
   function syncInputUI() {
     const isLocked = state.phase === 'revealed';
 
-    for (const btn of els.noteButtons) {
-      const active = btn.dataset.note === state.selectedLetter;
-      btn.classList.toggle('is-selected', active);
-      btn.setAttribute('aria-pressed', String(active));
-      btn.disabled = isLocked;
-    }
-
-    for (const btn of els.accButtons) {
-      const active = btn.dataset.acc === state.selectedAccidental;
+    for (const btn of els.pcButtons) {
+      const pc = Number(btn.dataset.pc);
+      const active = pc === state.selectedPitchClass;
       btn.classList.toggle('is-selected', active);
       btn.setAttribute('aria-pressed', String(active));
       btn.disabled = isLocked;
@@ -156,10 +158,10 @@ export function createTranspositionQuiz({ onBack }) {
       els.submitBtnLabel.textContent = 'Next →';
     } else {
       els.btnSubmitNext.classList.remove('is-next-mode');
-      if (state.selectedLetter) {
-        const preview = formatNoteName(state.selectedLetter, state.selectedAccidental);
+      if (state.selectedPitchClass !== null) {
+        const pcInfo = GERMAN_PITCH_CLASSES[state.selectedPitchClass];
         els.btnSubmitNext.disabled = false;
-        els.submitBtnLabel.textContent = `Submit ${preview}`;
+        els.submitBtnLabel.textContent = `Submit ${pcInfo.label}`;
       } else {
         els.btnSubmitNext.disabled = true;
         els.submitBtnLabel.textContent = 'Select a note';
@@ -190,8 +192,7 @@ export function createTranspositionQuiz({ onBack }) {
   function loadNextQuestion({ playAudio = true } = {}) {
     clearTimers();
     state.phase = 'answering';
-    state.selectedLetter = null;
-    state.selectedAccidental = '';
+    state.selectedPitchClass = null;
     clearFeedback();
 
     const question = generateTranspositionQuestion({
@@ -228,20 +229,18 @@ export function createTranspositionQuiz({ onBack }) {
     loadNextQuestion({ playAudio: true });
   }
 
-  function handleNoteSelect(letter) {
+  function handlePitchClassSelect(pc) {
     if (state.phase !== 'answering') return;
-    state.selectedLetter = letter;
-    syncInputUI();
-  }
-
-  function handleAccidentalToggle(acc) {
-    if (state.phase !== 'answering') return;
-    state.selectedAccidental = state.selectedAccidental === acc ? '' : acc;
+    state.selectedPitchClass = pc;
     syncInputUI();
   }
 
   function handleSubmit() {
-    if (state.phase !== 'answering' || !state.selectedLetter || !state.currentQuestion) {
+    if (
+      state.phase !== 'answering' ||
+      state.selectedPitchClass === null ||
+      !state.currentQuestion
+    ) {
       return;
     }
 
@@ -250,24 +249,17 @@ export function createTranspositionQuiz({ onBack }) {
     state.totalCount += 1;
 
     const { concert } = state.currentQuestion;
-    const userDisplay = formatNoteName(state.selectedLetter, state.selectedAccidental);
-    const correct = isEnharmonicMatch(
-      state.selectedLetter,
-      state.selectedAccidental,
-      concert.pitchClass
-    );
+    const correct = state.selectedPitchClass === concert.pitchClass;
 
     if (correct) {
       state.correctCount += 1;
       els.feedbackBanner.classList.remove('is-wrong');
       els.feedbackBanner.classList.add('is-correct');
-      const enharmonicNote =
-        userDisplay !== concert.displayName ? ` (${userDisplay})` : '';
-      els.feedbackText.textContent = `Correct — Concert ${concert.displayName}${enharmonicNote}`;
+      els.feedbackText.textContent = `Correct — ${concert.germanFeedbackLabel}`;
     } else {
       els.feedbackBanner.classList.remove('is-correct');
       els.feedbackBanner.classList.add('is-wrong');
-      els.feedbackText.textContent = `Wrong — Answer: ${concert.displayName}`;
+      els.feedbackText.textContent = `Wrong — Answer: ${concert.germanFeedbackLabel}`;
     }
 
     syncTopControlsUI();
@@ -317,34 +309,21 @@ export function createTranspositionQuiz({ onBack }) {
     const tag = event.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    const key = event.key;
-    const upper = key.toUpperCase();
+    const lower = event.key.toLowerCase();
 
-    if (['A', 'B', 'C', 'D', 'E', 'F', 'G'].includes(upper) && state.phase === 'answering') {
+    if (lower in KEY_TO_PITCH_CLASS && state.phase === 'answering') {
       event.preventDefault();
-      handleNoteSelect(upper);
+      handlePitchClassSelect(KEY_TO_PITCH_CLASS[lower]);
       return;
     }
 
-    if (key === '-' && state.phase === 'answering') {
-      event.preventDefault();
-      handleAccidentalToggle('b');
-      return;
-    }
-
-    if ((key === '#' || key === '=' || key === '+') && state.phase === 'answering') {
-      event.preventDefault();
-      handleAccidentalToggle('#');
-      return;
-    }
-
-    if (key === 'Enter') {
+    if (event.key === 'Enter') {
       event.preventDefault();
       handleSubmitOrNext();
       return;
     }
 
-    if (key === 'r' || key === 'R') {
+    if (lower === 'r') {
       event.preventDefault();
       handleStaffReplay();
     }
@@ -366,12 +345,8 @@ export function createTranspositionQuiz({ onBack }) {
   els.btnMute.addEventListener('click', handleMuteToggle);
   els.staffCard.addEventListener('click', handleStaffReplay);
 
-  for (const btn of els.noteButtons) {
-    btn.addEventListener('click', () => handleNoteSelect(btn.dataset.note));
-  }
-
-  for (const btn of els.accButtons) {
-    btn.addEventListener('click', () => handleAccidentalToggle(btn.dataset.acc));
+  for (const btn of els.pcButtons) {
+    btn.addEventListener('click', () => handlePitchClassSelect(Number(btn.dataset.pc)));
   }
 
   els.btnSubmitNext.addEventListener('click', handleSubmitOrNext);

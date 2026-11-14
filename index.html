@@ -70,7 +70,8 @@
 
         <div class="topbar-controls">
           <div id="clef-switcher" class="segmented-control" role="group" aria-label="Clef">
-            <button id="btn-clef-treble" class="seg-btn is-active" type="button" data-clef="treble" aria-pressed="true">Treble</button>
+            <button id="btn-clef-random" class="seg-btn is-active" type="button" data-clef="random" aria-pressed="true">Mix</button>
+            <button id="btn-clef-treble" class="seg-btn" type="button" data-clef="treble" aria-pressed="false">Treble</button>
             <button id="btn-clef-bass" class="seg-btn" type="button" data-clef="bass" aria-pressed="false">Bass</button>
           </div>
 
@@ -116,22 +117,34 @@
       </div>
 
       <div class="answer-pad" aria-label="Concert pitch answer controls">
-        <div class="note-grid-top" role="group" aria-label="Note names A through D">
-          <button id="btn-note-A" class="key-btn note-btn" type="button" data-note="A" aria-pressed="false">A</button>
-          <button id="btn-note-B" class="key-btn note-btn" type="button" data-note="B" aria-pressed="false">B</button>
-          <button id="btn-note-C" class="key-btn note-btn" type="button" data-note="C" aria-pressed="false">C</button>
-          <button id="btn-note-D" class="key-btn note-btn" type="button" data-note="D" aria-pressed="false">D</button>
-        </div>
-
-        <div class="note-grid-bottom" role="group" aria-label="Note names E through G">
-          <button id="btn-note-E" class="key-btn note-btn" type="button" data-note="E" aria-pressed="false">E</button>
-          <button id="btn-note-F" class="key-btn note-btn" type="button" data-note="F" aria-pressed="false">F</button>
-          <button id="btn-note-G" class="key-btn note-btn" type="button" data-note="G" aria-pressed="false">G</button>
-        </div>
-
-        <div class="accidental-row" role="group" aria-label="Accidentals">
-          <button id="btn-acc-flat" class="key-btn acc-btn" type="button" data-acc="b" aria-pressed="false" aria-label="Flat">♭</button>
-          <button id="btn-acc-sharp" class="key-btn acc-btn" type="button" data-acc="#" aria-pressed="false" aria-label="Sharp">♯</button>
+        <div id="chromatic-grid" class="chromatic-grid" role="group" aria-label="Concert pitch chromatic notes">
+          <button id="btn-pc-0" class="key-btn pc-btn is-natural" type="button" data-pc="0" data-label="C" aria-pressed="false">C</button>
+          <button id="btn-pc-1" class="key-btn pc-btn is-chromatic" type="button" data-pc="1" data-label="Cis / Des" aria-pressed="false">
+            <span class="pc-sharp">Cis</span>
+            <span class="pc-flat">Des</span>
+          </button>
+          <button id="btn-pc-2" class="key-btn pc-btn is-natural" type="button" data-pc="2" data-label="D" aria-pressed="false">D</button>
+          <button id="btn-pc-3" class="key-btn pc-btn is-chromatic" type="button" data-pc="3" data-label="Dis / Es" aria-pressed="false">
+            <span class="pc-sharp">Dis</span>
+            <span class="pc-flat">Es</span>
+          </button>
+          <button id="btn-pc-4" class="key-btn pc-btn is-natural" type="button" data-pc="4" data-label="E" aria-pressed="false">E</button>
+          <button id="btn-pc-5" class="key-btn pc-btn is-natural" type="button" data-pc="5" data-label="F" aria-pressed="false">F</button>
+          <button id="btn-pc-6" class="key-btn pc-btn is-chromatic" type="button" data-pc="6" data-label="Fis / Ges" aria-pressed="false">
+            <span class="pc-sharp">Fis</span>
+            <span class="pc-flat">Ges</span>
+          </button>
+          <button id="btn-pc-7" class="key-btn pc-btn is-natural" type="button" data-pc="7" data-label="G" aria-pressed="false">G</button>
+          <button id="btn-pc-8" class="key-btn pc-btn is-chromatic" type="button" data-pc="8" data-label="Gis / As" aria-pressed="false">
+            <span class="pc-sharp">Gis</span>
+            <span class="pc-flat">As</span>
+          </button>
+          <button id="btn-pc-9" class="key-btn pc-btn is-natural" type="button" data-pc="9" data-label="A" aria-pressed="false">A</button>
+          <button id="btn-pc-10" class="key-btn pc-btn is-chromatic" type="button" data-pc="10" data-label="Ais / B" aria-pressed="false">
+            <span class="pc-sharp">Ais</span>
+            <span class="pc-flat">B</span>
+          </button>
+          <button id="btn-pc-11" class="key-btn pc-btn is-natural" type="button" data-pc="11" data-label="H" aria-pressed="false">H</button>
         </div>
 
         <button id="btn-submit-next" class="primary-action-btn" type="button" disabled>

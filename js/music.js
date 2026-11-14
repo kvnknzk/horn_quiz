@@ -58,11 +58,26 @@ export const HORN_KEYS = {
   Eb: {
     id: 'Eb',
     label: 'E♭',
-    fullName: 'Horn in E♭',
+    fullName: 'Horn in E♭ (Es)',
     semitones: -9,
     diatonicSteps: -5,
   },
 };
+
+export const GERMAN_PITCH_CLASSES = [
+  { pc: 0, label: 'C', sharp: 'C', flat: null },
+  { pc: 1, label: 'Cis / Des', sharp: 'Cis', flat: 'Des' },
+  { pc: 2, label: 'D', sharp: 'D', flat: null },
+  { pc: 3, label: 'Dis / Es', sharp: 'Dis', flat: 'Es' },
+  { pc: 4, label: 'E', sharp: 'E', flat: null },
+  { pc: 5, label: 'F', sharp: 'F', flat: null },
+  { pc: 6, label: 'Fis / Ges', sharp: 'Fis', flat: 'Ges' },
+  { pc: 7, label: 'G', sharp: 'G', flat: null },
+  { pc: 8, label: 'Gis / As', sharp: 'Gis', flat: 'As' },
+  { pc: 9, label: 'A', sharp: 'A', flat: null },
+  { pc: 10, label: 'Ais / B', sharp: 'Ais', flat: 'B' },
+  { pc: 11, label: 'H', sharp: 'H', flat: null },
+];
 
 export const CLEF_CONFIG = {
   treble: {
@@ -104,6 +119,19 @@ export function pitchClassFromParts(letter, accidental = '') {
 
 export function formatNoteName(letter, accidental = '') {
   return `${letter}${DISPLAY_ACCIDENTAL[accidental] ?? ''}`;
+}
+
+export function formatGermanNoteName(letter, accidental = '') {
+  if (accidental === '#') {
+    return `${letter === 'B' ? 'H' : letter}is`;
+  }
+  if (accidental === 'b') {
+    if (letter === 'B') return 'B';
+    if (letter === 'E') return 'Es';
+    if (letter === 'A') return 'As';
+    return `${letter}es`;
+  }
+  return letter === 'B' ? 'H' : letter;
 }
 
 export function formatNoteWithOctave(note) {
@@ -176,12 +204,22 @@ export function transposeWrittenToConcert(writtenNote, hornKeyId) {
     displayAccidental = fallback.accidental;
   }
 
+  const germanName = formatGermanNoteName(displayLetter, displayAccidental);
+  const pcInfo = GERMAN_PITCH_CLASSES[concertPitchClass];
+  let germanFeedbackLabel = germanName;
+  if (pcInfo?.flat) {
+    const partner = germanName === pcInfo.sharp ? pcInfo.flat : pcInfo.sharp;
+    germanFeedbackLabel = `${germanName} (${partner})`;
+  }
+
   return {
     midi: concertMidi,
     pitchClass: concertPitchClass,
     letter: displayLetter,
     accidental: displayAccidental,
     displayName: formatNoteName(displayLetter, displayAccidental),
+    germanName,
+    germanFeedbackLabel,
   };
 }
 
@@ -189,12 +227,14 @@ export function transposeWrittenToConcert(writtenNote, hornKeyId) {
  * Generate a random transposition question avoiding immediate repeats.
  */
 export function generateTranspositionQuestion({
-  clef = 'treble',
+  clef = 'random',
   hornKey = 'F',
   previousWrittenId = null,
   previousConcertPitchClass = null,
 } = {}) {
-  const pool = CLEF_POOLS[clef] ?? CLEF_POOLS.treble;
+  const resolvedClef =
+    clef === 'random' ? (Math.random() < 0.5 ? 'treble' : 'bass') : clef;
+  const pool = CLEF_POOLS[resolvedClef] ?? CLEF_POOLS.treble;
 
   let candidates = pool.filter((note) => {
     if (previousWrittenId && note.id === previousWrittenId) return false;
@@ -219,7 +259,7 @@ export function generateTranspositionQuestion({
   const concert = transposeWrittenToConcert(written, hornKey);
 
   return {
-    clef,
+    clef: resolvedClef,
     hornKey,
     written,
     concert,
