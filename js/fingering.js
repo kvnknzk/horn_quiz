@@ -44,8 +44,6 @@ export function createFingeringQuiz({ onBack } = {}) {
     ),
     btnSubmitNext: document.getElementById('btn-fingering-submit-next'),
     submitBtnLabel: document.getElementById('fingering-submit-btn-label'),
-    wrongActions: document.getElementById('fingering-wrong-actions'),
-    btnRetry: document.getElementById('btn-fingering-retry'),
     btnShowAnswer: document.getElementById('btn-fingering-show-answer'),
   };
 
@@ -147,7 +145,7 @@ export function createFingeringQuiz({ onBack } = {}) {
   }
 
   function syncInputUI() {
-    const isLocked = state.phase !== 'answering';
+    const isLocked = state.phase === 'revealed';
 
     for (const btn of els.sideButtons) {
       const active = btn.dataset.side === state.selectedSide;
@@ -164,13 +162,7 @@ export function createFingeringQuiz({ onBack } = {}) {
       btn.disabled = isLocked;
     }
 
-    if (state.phase === 'wrong') {
-      els.btnSubmitNext.hidden = true;
-      els.wrongActions.hidden = false;
-      return;
-    }
-
-    els.wrongActions.hidden = true;
+    els.btnShowAnswer.hidden = !state.hadWrongAttempt || state.phase === 'revealed';
     els.btnSubmitNext.hidden = false;
 
     if (state.phase === 'revealed') {
@@ -181,7 +173,7 @@ export function createFingeringQuiz({ onBack } = {}) {
       els.btnSubmitNext.classList.remove('is-next-mode');
       if (state.selectedSide !== null) {
         const valvesText = normalizeValves(state.selectedValves);
-        els.btnSubmitNext.disabled = false;
+        els.btnSubmitNext.disabled = state.phase === 'wrong';
         els.submitBtnLabel.textContent = `Submit ${state.selectedSide} ${valvesText}`;
       } else {
         els.btnSubmitNext.disabled = true;
@@ -268,15 +260,24 @@ export function createFingeringQuiz({ onBack } = {}) {
   }
 
   function handleSideSelect(side) {
-    if (state.phase !== 'answering') return;
+    if (state.phase === 'revealed') return;
     if (side !== 'B' && side !== 'F') return;
+    if (state.phase === 'wrong') {
+      if (state.selectedSide === side) return;
+      state.phase = 'answering';
+      clearFeedback();
+    }
     state.selectedSide = side;
     syncInputUI();
   }
 
   function handleValveToggle(valve) {
-    if (state.phase !== 'answering') return;
+    if (state.phase === 'revealed') return;
     if (valve !== 1 && valve !== 2 && valve !== 3) return;
+    if (state.phase === 'wrong') {
+      state.phase = 'answering';
+      clearFeedback();
+    }
     if (state.selectedValves.has(valve)) {
       state.selectedValves.delete(valve);
     } else {
@@ -286,7 +287,12 @@ export function createFingeringQuiz({ onBack } = {}) {
   }
 
   function handleClearValves() {
-    if (state.phase !== 'answering') return;
+    if (state.phase === 'revealed') return;
+    if (state.phase === 'wrong') {
+      if (state.selectedValves.size === 0) return;
+      state.phase = 'answering';
+      clearFeedback();
+    }
     state.selectedValves.clear();
     syncInputUI();
   }
@@ -346,18 +352,8 @@ export function createFingeringQuiz({ onBack } = {}) {
     }
   }
 
-  function handleRetry() {
-    if (state.phase !== 'wrong') return;
-    clearTimers();
-    state.phase = 'answering';
-    state.selectedSide = null;
-    state.selectedValves.clear();
-    clearFeedback();
-    syncInputUI();
-  }
-
   function handleShowAnswer() {
-    if (state.phase !== 'wrong' || !state.currentQuestion) return;
+    if (state.phase === 'revealed' || !state.hadWrongAttempt || !state.currentQuestion) return;
     unlockAudio();
     state.phase = 'revealed';
     showAnswerBanner('answer');
@@ -397,7 +393,7 @@ export function createFingeringQuiz({ onBack } = {}) {
 
     const lower = event.key.toLowerCase();
 
-    if (state.phase === 'answering') {
+    if (state.phase !== 'revealed') {
       if (lower === 'b') {
         event.preventDefault();
         handleSideSelect('B');
@@ -421,15 +417,11 @@ export function createFingeringQuiz({ onBack } = {}) {
     }
 
     if (event.key === 'Enter') {
-      if (event.target === els.btnRetry || event.target === els.btnShowAnswer) {
+      if (event.target === els.btnShowAnswer) {
         return;
       }
       event.preventDefault();
-      if (state.phase === 'wrong') {
-        handleRetry();
-      } else {
-        handleSubmitOrNext();
-      }
+      handleSubmitOrNext();
       return;
     }
 
@@ -464,7 +456,6 @@ export function createFingeringQuiz({ onBack } = {}) {
   }
 
   els.btnSubmitNext.addEventListener('click', handleSubmitOrNext);
-  els.btnRetry.addEventListener('click', handleRetry);
   els.btnShowAnswer.addEventListener('click', handleShowAnswer);
   window.addEventListener('keydown', handleKeyDown);
 

@@ -26,7 +26,8 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   │   ├── audio.js          # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
   │   ├── music.js          # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
   │   ├── transposition.js  # Quiz 1: Transposition quiz module
-  │   └── fingering.js      # Quiz 2: Fingering quiz module
+  │   ├── fingering.js      # Quiz 2: Fingering quiz module
+  │   └── mixed.js          # Quiz 3: Mixed mode (Transposition → Fingering) module
   ├── wrangler.jsonc        # Cloudflare Workers Static Assets config
   └── README.md
   ```
@@ -36,6 +37,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 - **Landing Page:** Clean title and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
   1. **Transposition** (Quiz 1)
   2. **Fingering** (Quiz 2)
+  3. **Mixed** (Quiz 3)
 - **Audio Playback (Web Audio API):**
   - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline).
   - Unlocks `AudioContext` and preloads samples on the user's first tap (e.g., launching a quiz from the landing page) to comply with mobile browser autoplay policies.
@@ -57,7 +59,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - When unmuted, plays the **sounding concert pitch** when a new question appears and on submit (tapping the staff replays it).
   - After submitting:
     - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, and auto-advances (or allows tapping **Next** immediately).
-    - On **Wrong**: prompts the user to **Retry** or **Show Answer** without immediately revealing the answer; tapping **Show Answer** displays the concert pitch name and acceptable `B` and `F` fingerings.
+    - On **Wrong**: keeps the keypad unlocked so another answer can be entered immediately without clicking a Retry button, and displays **Show Answer** alongside **Submit**.
 
 ### Quiz 2: Fingering
 - **Display & Top Bar:** Same single-note VexFlow staff, `Mix` / `Treble` / `Bass` clef switcher, Horn key switcher (`F` / `E♭`), audio replay, and mute toggle as Quiz 1.
@@ -68,7 +70,14 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - **Submit** button showing the selected side and valve combination (e.g., `Submit B 12`, `Submit F 0`).
 - **Grading & Feedback:**
   - Accepts any standard primary or alternate `B` / `F` fingering for the sounding pitch.
-  - Uses the same **Wrong → Retry / Show Answer** flow and displays the concert pitch name plus all acceptable `B` and `F` fingerings when revealed.
+  - On **Wrong**, keeps the fingering plate immediately editable and reveals **Show Answer** alongside **Submit**; displays the concert pitch name plus all acceptable `B` and `F` fingerings when correct or revealed.
+
+### Quiz 3: Mixed
+- **Display & Top Bar:** Same single-note VexFlow staff, `Mix` / `Treble` / `Bass` clef switcher, Horn key switcher (`F` / `E♭`), audio replay, and mute toggle, plus a `1/2` / `2/2` step badge.
+- **Alternating Two-Step Flow:**
+  1. **Step 1/2 (Transposition):** Displays a written note and asks for its concert pitch on the 12-note chromatic grid. After answering correctly (or revealing), stays on the **same note** and switches to Step 2/2 (without spoiling the fingerings).
+  2. **Step 2/2 (Fingering):** Keeps the same written note on the staff and asks for the double horn fingering (`B` / `F` + valves `1`, `2`, `3`). After answering correctly (or revealing), shows the concert pitch and all acceptable fingerings, then advances to a new note for Step 1/2.
+- **Immediate Retry:** Both steps allow immediately entering another answer after a wrong attempt without a Retry button.
 
 ---
 

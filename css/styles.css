@@ -421,11 +421,29 @@ button:focus-visible {
 .prompt-label {
   font-size: 0.82rem;
   color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
 }
 
 .prompt-label strong {
   color: var(--ink-primary);
   font-weight: 700;
+}
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--brass-strong);
+  background-color: var(--brass-tint);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
 }
 
 .score-pill {
@@ -594,7 +612,7 @@ button:focus-visible {
   background-color: var(--correct-ink);
   opacity: 0.35;
   transform-origin: left;
-  animation: auto-advance-progress 2.2s linear forwards;
+  animation: auto-advance-progress var(--auto-advance-ms, 2200ms) linear forwards;
 }
 
 @keyframes auto-advance-progress {
@@ -615,6 +633,13 @@ button:focus-visible {
   gap: 8px;
 }
 
+.mixed-grid-stage {
+  min-height: calc(3 * clamp(50px, 7.2dvh, 62px) + 16px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .chromatic-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -626,6 +651,11 @@ button:focus-visible {
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(2, clamp(52px, 7.6dvh, 66px));
   gap: 8px;
+}
+
+.chromatic-grid[hidden],
+.fingering-grid[hidden] {
+  display: none;
 }
 
 .key-btn {
@@ -722,9 +752,13 @@ button:focus-visible {
 
 .action-bar {
   margin-top: 2px;
+  display: flex;
+  gap: 8px;
 }
 
 .primary-action-btn {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   min-height: 52px;
   height: clamp(50px, 7.2dvh, 58px);
@@ -769,51 +803,32 @@ button:focus-visible {
   background-color: var(--brass);
 }
 
-.wrong-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.wrong-actions[hidden] {
-  display: none;
-}
-
-.action-btn-retry,
 .action-btn-show {
+  flex: 0 0 auto;
+  padding: 0 18px;
   min-height: 52px;
   height: clamp(50px, 7.2dvh, 58px);
   border-radius: var(--radius-md);
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
-}
-
-.action-btn-retry {
-  background-color: var(--ink-primary);
-  color: #ffffff;
-  box-shadow: 0 3px 10px rgba(28, 27, 24, 0.16);
-}
-
-.action-btn-retry:hover {
-  background-color: #2f2d28;
-}
-
-.action-btn-show {
   background-color: var(--bg-surface);
   color: var(--ink-primary);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-key);
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+
+.action-btn-show[hidden] {
+  display: none;
 }
 
 .action-btn-show:hover {
   background-color: var(--bg-key-hover);
 }
 
-.action-btn-retry:active,
 .action-btn-show:active {
   transform: translateY(1px);
 }
@@ -823,6 +838,33 @@ button:focus-visible {
   .view {
     padding-top: max(8px, env(safe-area-inset-top));
     padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .landing-inner {
+    gap: 14px;
+  }
+
+  .landing-header {
+    padding-top: 4px;
+  }
+
+  .horn-emblem {
+    width: 52px;
+    height: 52px;
+    margin-bottom: 10px;
+  }
+
+  .horn-emblem svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .quiz-launcher {
+    gap: 10px;
+  }
+
+  .quiz-card {
+    padding: 14px;
   }
 
   .view-quiz {
@@ -845,9 +887,13 @@ button:focus-visible {
     gap: 6px;
   }
 
+  .mixed-grid-stage {
+    min-height: 156px;
+  }
+
   .chromatic-grid,
   .fingering-grid,
-  .wrong-actions {
+  .action-bar {
     gap: 6px;
   }
 
@@ -873,7 +919,6 @@ button:focus-visible {
   }
 
   .primary-action-btn,
-  .action-btn-retry,
   .action-btn-show {
     min-height: 46px;
     height: 48px;

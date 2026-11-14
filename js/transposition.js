@@ -44,11 +44,9 @@ export function createTranspositionQuiz({ onBack }) {
     feedbackBanner: document.getElementById('feedback-banner'),
     feedbackText: document.getElementById('feedback-text'),
     feedbackSub: document.getElementById('feedback-sub'),
-    pcButtons: Array.from(document.querySelectorAll('.pc-btn[data-pc]')),
+    pcButtons: Array.from(document.querySelectorAll('#chromatic-grid .pc-btn[data-pc]')),
     btnSubmitNext: document.getElementById('btn-submit-next'),
     submitBtnLabel: document.getElementById('submit-btn-label'),
-    wrongActions: document.getElementById('wrong-actions'),
-    btnRetry: document.getElementById('btn-retry'),
     btnShowAnswer: document.getElementById('btn-show-answer'),
   };
 
@@ -149,7 +147,7 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   function syncInputUI() {
-    const isLocked = state.phase !== 'answering';
+    const isLocked = state.phase === 'revealed';
 
     for (const btn of els.pcButtons) {
       const pc = Number(btn.dataset.pc);
@@ -159,13 +157,7 @@ export function createTranspositionQuiz({ onBack }) {
       btn.disabled = isLocked;
     }
 
-    if (state.phase === 'wrong') {
-      els.btnSubmitNext.hidden = true;
-      els.wrongActions.hidden = false;
-      return;
-    }
-
-    els.wrongActions.hidden = true;
+    els.btnShowAnswer.hidden = !state.hadWrongAttempt || state.phase === 'revealed';
     els.btnSubmitNext.hidden = false;
 
     if (state.phase === 'revealed') {
@@ -262,7 +254,11 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   function handlePitchClassSelect(pc) {
-    if (state.phase !== 'answering') return;
+    if (state.phase === 'revealed') return;
+    if (state.phase === 'wrong') {
+      state.phase = 'answering';
+      clearFeedback();
+    }
     state.selectedPitchClass = pc;
     syncInputUI();
   }
@@ -295,6 +291,7 @@ export function createTranspositionQuiz({ onBack }) {
     } else {
       state.hadWrongAttempt = true;
       state.phase = 'wrong';
+      state.selectedPitchClass = null;
       els.feedbackBanner.classList.remove('is-correct', 'is-answer');
       els.feedbackBanner.classList.add('is-wrong');
       els.feedbackText.textContent = 'Wrong — try again or show the answer';
@@ -318,17 +315,8 @@ export function createTranspositionQuiz({ onBack }) {
     }
   }
 
-  function handleRetry() {
-    if (state.phase !== 'wrong') return;
-    clearTimers();
-    state.phase = 'answering';
-    state.selectedPitchClass = null;
-    clearFeedback();
-    syncInputUI();
-  }
-
   function handleShowAnswer() {
-    if (state.phase !== 'wrong' || !state.currentQuestion) return;
+    if (state.phase === 'revealed' || !state.hadWrongAttempt || !state.currentQuestion) return;
     unlockAudio();
     state.phase = 'revealed';
     showAnswerBanner('answer');
@@ -368,22 +356,18 @@ export function createTranspositionQuiz({ onBack }) {
 
     const lower = event.key.toLowerCase();
 
-    if (lower in KEY_TO_PITCH_CLASS && state.phase === 'answering') {
+    if (lower in KEY_TO_PITCH_CLASS && state.phase !== 'revealed') {
       event.preventDefault();
       handlePitchClassSelect(KEY_TO_PITCH_CLASS[lower]);
       return;
     }
 
     if (event.key === 'Enter') {
-      if (event.target === els.btnRetry || event.target === els.btnShowAnswer) {
+      if (event.target === els.btnShowAnswer) {
         return;
       }
       event.preventDefault();
-      if (state.phase === 'wrong') {
-        handleRetry();
-      } else {
-        handleSubmitOrNext();
-      }
+      handleSubmitOrNext();
       return;
     }
 
@@ -414,7 +398,6 @@ export function createTranspositionQuiz({ onBack }) {
   }
 
   els.btnSubmitNext.addEventListener('click', handleSubmitOrNext);
-  els.btnRetry.addEventListener('click', handleRetry);
   els.btnShowAnswer.addEventListener('click', handleShowAnswer);
   window.addEventListener('keydown', handleKeyDown);
 
