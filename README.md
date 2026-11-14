@@ -21,6 +21,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   │   └── styles.css        # Mobile-first, zero-scroll (100dvh) responsive layout
   ├── js/
   │   ├── app.js            # View router & shared state
+  │   ├── audio.js          # Lightweight Web Audio API note synthesizer (zero dependencies)
   │   ├── music.js          # Pitch-class math, transposition logic, VexFlow staff renderer
   │   ├── transposition.js  # Quiz 1: Transposition quiz module
   │   └── fingering.js      # Quiz 2: Fingering quiz module (future)
@@ -33,6 +34,10 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 - **Landing Page:** Clean title and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
   1. **Transposition** (Quiz 1)
   2. **Fingering** (Quiz 2 — coming later)
+- **Audio Playback (Web Audio API):**
+  - Uses the browser's native `AudioContext` (zero external audio files or libraries) to synthesize a warm, brass-like tone.
+  - Unlocks `AudioContext` on the user's first tap (e.g., launching a quiz from the landing page) to comply with mobile browser autoplay policies.
+  - Includes a **Mute/Unmute** toggle in the top bar and allows tapping the staff to replay the note.
 
 ### Quiz 1: Transposition
 - **Display:** Renders one random note on a single staff using VexFlow.
@@ -40,13 +45,15 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - **Back** button to return to the landing page.
   - **Clef switcher:** Treble (`G` clef, default) or Bass (`F` clef).
   - **Key switcher:** Horn in `F` (default, sounds a perfect 5th lower) or Horn in `E♭` (`Es`, sounds a major 6th lower). Designed to be easily extensible for additional horn keys later.
+  - **Mute/Unmute** toggle button for audio playback.
 - **Answer Input:**
   - 7 note-name buttons: `A`, `B`, `C`, `D`, `E`, `F`, `G`.
   - 2 accidental toggle buttons: `♭` (flat) and `♯` (sharp) — tapping an active accidental toggles it off (natural).
   - **Submit** button (displays the currently selected concert pitch, e.g., `B♭`).
-- **Grading & Feedback:**
+- **Grading, Audio & Feedback:**
   - User answers in **concert pitch** (pitch class only; octave is not required).
   - **Enharmonic equivalents are accepted** as correct (e.g., `C♯` and `D♭` both match).
+  - When unmuted, plays the **sounding concert pitch** when a new question appears and again when the answer is revealed (tapping the staff replays it).
   - After submitting, displays **Correct** or **Wrong** along with the expected concert-pitch answer:
     - On **Correct**: briefly shows feedback and auto-advances (or allows tapping **Next** immediately).
     - On **Wrong**: shows the right answer and waits for the user to tap **Next**.
