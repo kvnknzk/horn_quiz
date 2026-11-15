@@ -49,6 +49,14 @@ export const AUDIO_VOICES = {
     fullName: 'Brass Synth',
     type: 'synth',
   },
+  'horn+voice': {
+    id: 'horn+voice',
+    label: 'Horn+Voice',
+    fullName: 'French Horn + German Voice',
+    type: 'sample',
+    samples: HORN_SAMPLES,
+    withVoice: true,
+  },
 };
 
 let audioCtx = null;
@@ -60,6 +68,8 @@ let currentVoiceId = readStoredVoice();
 
 const sampleBuffers = new Map();
 const pendingSampleLoads = new Map();
+const voiceBuffers = new Map();
+const pendingVoiceLoads = new Map();
 
 function readStoredMute() {
   try {
@@ -180,6 +190,43 @@ export function preloadVoiceSamples(voiceId = currentVoiceId) {
 
 export function preloadHornSamples() {
   preloadVoiceSamples('horn');
+}
+
+function loadVoiceBuffer(ctx, germanNameWithOctave) {
+  if (!germanNameWithOctave) return Promise.resolve(null);
+  const cached = voiceBuffers.get(germanNameWithOctave);
+  if (cached) return Promise.resolve(cached);
+
+  const inFlight = pendingVoiceLoads.get(germanNameWithOctave);
+  if (inFlight) return inFlight;
+
+  const url = `./assets/audio/voice/${encodeURIComponent(germanNameWithOctave)}.mp3`;
+  const promise = fetch(url)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((arrayBuf) => ctx.decodeAudioData(arrayBuf))
+    .then((audioBuf) => {
+      voiceBuffers.set(germanNameWithOctave, audioBuf);
+      pendingVoiceLoads.delete(germanNameWithOctave);
+      return audioBuf;
+    })
+    .catch(() => {
+      pendingVoiceLoads.delete(germanNameWithOctave);
+      return null;
+    });
+
+  pendingVoiceLoads.set(germanNameWithOctave, promise);
+  return promise;
+}
+
+export function preloadVoiceClip(germanNameWithOctave) {
+  const voice = AUDIO_VOICES[currentVoiceId];
+  if (!germanNameWithOctave || !voice?.withVoice) return;
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  loadVoiceBuffer(ctx, germanNameWithOctave);
 }
 
 export function getVoice() {
@@ -386,7 +433,12 @@ function startSynthFallbackVoice(ctx, midi, durationSec, isCancelled) {
  */
 export function playConcertNote(
   midi,
-  { durationSec = DEFAULT_NOTE_DURATION_SEC, force = false } = {}
+  {
+    durationSec = DEFAULT_NOTE_DURATION_SEC,
+    force = false,
+    germanNameWithOctave = null,
+    playVoice = false,
+  } = {}
 ) {
   if (muted && !force) return 0;
 
@@ -404,9 +456,14 @@ export function playConcertNote(
   activePlayToken += 1;
   const token = activePlayToken;
   let cancelled = false;
+  let voiceTimer = null;
 
   const cancelPending = () => {
     cancelled = true;
+    if (voiceTimer !== null) {
+      window.clearTimeout(voiceTimer);
+      voiceTimer = null;
+    }
     if (activeVoiceStop === cancelPending) {
       activeVoiceStop = null;
     }
@@ -416,10 +473,13 @@ export function playConcertNote(
   const isCancelled = () => cancelled || token !== activePlayToken || (muted && !force);
 
   const voice = AUDIO_VOICES[currentVoiceId] ?? AUDIO_VOICES[DEFAULT_VOICE_ID];
+  const shouldPlayVoice =
+    Boolean(voice.withVoice) && playVoice && Boolean(germanNameWithOctave);
+  const toneDurationSec = shouldPlayVoice ? Math.min(durationSec, 0.78) : durationSec;
 
   if (voice.type !== 'sample' || !voice.samples?.length) {
-    startSynthFallbackVoice(ctx, midi, durationSec, isCancelled);
-    return Math.round(durationSec * 1000);
+    startSynthFallbackVoice(ctx, midi, toneDurationSec, isCancelled);
+    return Math.round(toneDurationSec * 1000);
   }
 
   const sample = findNearestSample(midi, voice.samples);
@@ -429,18 +489,32 @@ export function playConcertNote(
 
   const cachedBuffer = sampleBuffers.get(cacheKey);
   if (cachedBuffer) {
-    startSampleVoice(ctx, cachedBuffer, playbackRate, durationSec, isCancelled);
+    startSampleVoice(ctx, cachedBuffer, playbackRate, toneDurationSec, isCancelled);
   } else {
     loadSampleBuffer(ctx, voice.id, sample).then((buffer) => {
       if (isCancelled()) return;
       if (buffer) {
-        startSampleVoice(ctx, buffer, playbackRate, durationSec, isCancelled);
+        startSampleVoice(ctx, buffer, playbackRate, toneDurationSec, isCancelled);
       } else {
-        startSynthFallbackVoice(ctx, midi, durationSec, isCancelled);
+        startSynthFallbackVoice(ctx, midi, toneDurationSec, isCancelled);
       }
     });
     preloadVoiceSamples(voice.id);
   }
 
-  return Math.round(durationSec * 1000);
+  if (shouldPlayVoice) {
+    const voicePromise = loadVoiceBuffer(ctx, germanNameWithOctave);
+    const hornDelayMs = Math.round(toneDurationSec * 1000);
+    voiceTimer = window.setTimeout(() => {
+      voiceTimer = null;
+      if (isCancelled()) return;
+      voicePromise.then((voiceBuffer) => {
+        if (isCancelled() || !voiceBuffer) return;
+        startSampleVoice(ctx, voiceBuffer, 1.0, 1.35, isCancelled);
+      });
+    }, hornDelayMs);
+    return hornDelayMs + 1200;
+  }
+
+  return Math.round(toneDurationSec * 1000);
 }

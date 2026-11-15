@@ -18,6 +18,7 @@ import {
   getVoice,
   isMuted,
   playConcertNote,
+  preloadVoiceClip,
   setVoice,
   toggleMuted,
   unlockAudio,
@@ -311,9 +312,14 @@ export function createQuizController({ onBack } = {}) {
     els.feedbackSub.hidden = true;
   }
 
-  function playCurrentPitch({ force = false } = {}) {
-    if (!state.currentQuestion) return;
-    const ms = playConcertNote(state.currentQuestion.concert.midi, { force });
+  function playCurrentPitch({ force = false, playVoice = false } = {}) {
+    if (!state.currentQuestion) return 0;
+    const { concert } = state.currentQuestion;
+    const ms = playConcertNote(concert.midi, {
+      force,
+      germanNameWithOctave: concert.germanNameWithOctave,
+      playVoice,
+    });
     if (ms > 0) {
       if (state.playingPulseTimer) {
         window.clearTimeout(state.playingPulseTimer);
@@ -322,8 +328,9 @@ export function createQuizController({ onBack } = {}) {
       state.playingPulseTimer = window.setTimeout(() => {
         els.staffCard.classList.remove('is-playing');
         state.playingPulseTimer = null;
-      }, Math.min(ms, 1300));
+      }, Math.min(ms, 1800));
     }
+    return ms;
   }
 
   function resetStepInputState(nextStepIndex) {
@@ -356,6 +363,7 @@ export function createQuizController({ onBack } = {}) {
     renderQuestionStaff();
     syncTopControlsUI();
     syncInputUI();
+    preloadVoiceClip(question.concert.germanNameWithOctave);
 
     if (playAudio && !isMuted()) {
       playCurrentPitch();
@@ -400,8 +408,13 @@ export function createQuizController({ onBack } = {}) {
     setVoice(nextVoiceId);
     unlockAudio();
     syncTopControlsUI();
+    if (state.currentQuestion) {
+      preloadVoiceClip(state.currentQuestion.concert.germanNameWithOctave);
+    }
     if (!isMuted()) {
-      playCurrentPitch();
+      playCurrentPitch({
+        playVoice: state.phase === 'revealed' || currentStep() === 'fingering',
+      });
     }
   }
 
@@ -493,7 +506,7 @@ export function createQuizController({ onBack } = {}) {
     syncInputUI();
 
     if (!isMuted()) {
-      playCurrentPitch();
+      playCurrentPitch({ playVoice: correct });
     }
   }
 
@@ -506,6 +519,9 @@ export function createQuizController({ onBack } = {}) {
     renderQuestionStaff();
     showAnswerBanner('answer');
     syncInputUI();
+    if (!isMuted()) {
+      playCurrentPitch({ playVoice: true });
+    }
   }
 
   function handleSubmitOrNext() {
@@ -520,7 +536,9 @@ export function createQuizController({ onBack } = {}) {
   function handleStaffReplay() {
     unlockAudio();
     if (!isMuted()) {
-      playCurrentPitch();
+      playCurrentPitch({
+        playVoice: state.phase === 'revealed' || currentStep() === 'fingering',
+      });
     }
   }
 
