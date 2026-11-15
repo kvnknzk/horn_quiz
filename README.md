@@ -37,16 +37,17 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   2. **Fingering** (Quiz 2)
   3. **Mixed** (Quiz 3)
 - **Audio Playback (Web Audio API):**
-  - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline).
+  - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline) or selectable voices via the extensible `AUDIO_VOICES` registry.
   - Unlocks `AudioContext` and preloads samples on the user's first tap (e.g., launching a quiz from the landing page) to comply with mobile browser autoplay policies.
   - Includes a **Mute/Unmute** toggle in the top bar and allows tapping the staff to replay the note.
 
 ### Quiz 1: Transposition
-- **Display:** Renders one random note on a single staff using VexFlow.
-- **Controls / Switchers (top bar):**
+- **Display:** Renders one random written note on a single staff using VexFlow. After answering correctly or revealing the answer, displays two side-by-side staves: the written question note (e.g., `Horn in F`) and the sounding `Concert Pitch` note.
+- **Controls / Selectors (top bar):**
   - **Back** button to return to the landing page.
-  - **Clef switcher:** `Mix` (default), `Treble` (`G` clef), or `Bass` (`F` clef).
-  - **Key switcher:** Horn in `F` (default, sounds a perfect 5th lower) or Horn in `E♭` (`Es`, sounds a major 6th lower). Designed to be easily extensible for additional horn keys later.
+  - **Clef dropdown:** `Mix` (default), `Treble` (`G` clef), or `Bass` (`F` clef).
+  - **Key dropdown:** Horn in `F` (default, sounds a perfect 5th lower) or Horn in `E♭` (`Es`, sounds a major 6th lower). Populated from `HORN_KEYS` for easy extensibility.
+  - **Voice dropdown:** `Horn` (default, VSCO-2 CE samples) or `Synth` (brass synth). Populated from `AUDIO_VOICES` for adding more sample sets later.
   - **Mute/Unmute** toggle button for audio playback.
 - **Answer Input:**
   - 12-note Northern European chromatic grid (`C`, `Cis/Des`, `D`, `Dis/Es`, `E`, `F`, `Fis/Ges`, `G`, `Gis/As`, `A`, `Ais/B`, `H`).
@@ -56,11 +57,11 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - **Enharmonic equivalents are accepted** as correct.
   - When unmuted, plays the **sounding concert pitch** when a new question appears and on submit (tapping the staff replays it).
   - After submitting:
-    - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, and auto-advances (or allows tapping **Next** immediately).
+    - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, reveals both the written and concert pitch staves, and auto-advances (or allows tapping **Next** immediately).
     - On **Wrong**: keeps the keypad unlocked so another answer can be entered immediately without clicking a Retry button, and displays **Show Answer** alongside **Submit**.
 
 ### Quiz 2: Fingering
-- **Display & Top Bar:** Same single-note VexFlow staff, `Mix` / `Treble` / `Bass` clef switcher, Horn key switcher (`F` / `E♭`), audio replay, and mute toggle as Quiz 1.
+- **Display & Top Bar:** Same VexFlow staff (expanding to written + concert pitch staves on answer reveal), Clef / Key / Voice dropdowns, audio replay, and mute toggle as Quiz 1.
 - **Answer Input:**
   - 5-button, 4-column fingering plate:
     - Column 1 (2 rows): `B` (German B♭ horn side) and `F` (F horn side).
@@ -68,13 +69,13 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - **Submit** button showing the selected side and valve combination (e.g., `Submit B 12`, `Submit F 0`).
 - **Grading & Feedback:**
   - Accepts any standard primary or alternate `B` / `F` fingering for the sounding pitch.
-  - On **Wrong**, keeps the fingering plate immediately editable and reveals **Show Answer** alongside **Submit**; displays the concert pitch name plus all acceptable `B` and `F` fingerings when correct or revealed.
+  - On **Wrong**, keeps the fingering plate immediately editable and reveals **Show Answer** alongside **Submit**; displays the concert pitch name, acceptable `B` and `F` fingerings, and both written & concert pitch staves when correct or revealed.
 
 ### Quiz 3: Mixed
-- **Display & Top Bar:** Same single-note VexFlow staff, `Mix` / `Treble` / `Bass` clef switcher, Horn key switcher (`F` / `E♭`), audio replay, and mute toggle, plus a `1/2` / `2/2` step badge.
+- **Display & Top Bar:** Same VexFlow staff (expanding to written + concert pitch staves on answer reveal), Clef / Key / Voice dropdowns, audio replay, and mute toggle, plus a `1/2` / `2/2` step badge.
 - **Alternating Two-Step Flow:**
-  1. **Step 1/2 (Transposition):** Displays a written note and asks for its concert pitch on the 12-note chromatic grid. After answering correctly (or revealing), stays on the **same note** and switches to Step 2/2 (without spoiling the fingerings).
-  2. **Step 2/2 (Fingering):** Keeps the same written note on the staff and asks for the double horn fingering (`B` / `F` + valves `1`, `2`, `3`). After answering correctly (or revealing), shows the concert pitch and all acceptable fingerings, then advances to a new note for Step 1/2.
+  1. **Step 1/2 (Transposition):** Displays a written note and asks for its concert pitch on the 12-note chromatic grid. After answering correctly (or revealing), briefly shows both written and concert pitch staves, then returns to the single written note staff for Step 2/2 (without spoiling the fingerings).
+  2. **Step 2/2 (Fingering):** Keeps the same written note on the staff and asks for the double horn fingering (`B` / `F` + valves `1`, `2`, `3`). After answering correctly (or revealing), shows the concert pitch, acceptable fingerings, and both written & concert pitch staves, then advances to a new note for Step 1/2.
 - **Immediate Retry:** Both steps allow immediately entering another answer after a wrong attempt without a Retry button.
 
 ---

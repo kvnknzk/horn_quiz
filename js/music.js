@@ -51,6 +51,8 @@ export const HORN_KEYS = {
   F: {
     id: 'F',
     label: 'F',
+    optionLabel: 'F',
+    shortName: 'Horn in F',
     fullName: 'Horn in F',
     semitones: -7,
     diatonicSteps: -4,
@@ -58,6 +60,8 @@ export const HORN_KEYS = {
   Eb: {
     id: 'Eb',
     label: 'E♭',
+    optionLabel: 'E♭ (Es)',
+    shortName: 'Horn in E♭',
     fullName: 'Horn in E♭ (Es)',
     semitones: -9,
     diatonicSteps: -5,
@@ -414,34 +418,32 @@ export function formatFingeringSummary(concertMidi) {
   return `B: ${bText}  ·  F: ${fText}`;
 }
 
-/**
- * Render a single written note on a VexFlow SVG staff inside `container`.
- */
-export function renderSingleNote(container, note, clef = 'treble') {
-  container.innerHTML = '';
+export function getConcertClef(concertNote) {
+  return concertNote.midi >= 60 ? 'treble' : 'bass';
+}
 
-  const VF = window.VexFlow;
-  if (!VF) {
-    const err = document.createElement('div');
-    err.className = 'staff-error';
-    err.textContent = 'Music notation library failed to load. Check your connection and reload.';
-    container.appendChild(err);
-    return;
-  }
+function showVexFlowError(container) {
+  const err = document.createElement('div');
+  err.className = 'staff-error';
+  err.textContent =
+    'Music notation library failed to load. Check your connection and reload.';
+  container.appendChild(err);
+}
 
+function drawStaffNote(
+  container,
+  VF,
+  note,
+  clef,
+  { width = 280, height = 200, staveWidth = 228, staveY = 46, formatInset = 88 } = {}
+) {
   const { Renderer, Stave, StaveNote, Accidental, Voice, Formatter } = VF;
-
-  const width = 280;
-  const height = 200;
 
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(width, height);
   const context = renderer.getContext();
 
-  const staveWidth = 228;
   const staveX = (width - staveWidth) / 2;
-  const staveY = 46;
-
   const stave = new Stave(staveX, staveY, staveWidth);
   stave.addClef(clef);
   stave.setContext(context).draw();
@@ -461,7 +463,7 @@ export function renderSingleNote(container, note, clef = 'treble') {
   const voice = new Voice({ numBeats: 4, beatValue: 4 });
   voice.addTickables([staveNote]);
 
-  new Formatter().joinVoices([voice]).format([voice], staveWidth - 88);
+  new Formatter().joinVoices([voice]).format([voice], staveWidth - formatInset);
   voice.draw(context, stave);
 
   const svg = container.querySelector('svg');
@@ -471,4 +473,75 @@ export function renderSingleNote(container, note, clef = 'treble') {
     svg.removeAttribute('width');
     svg.removeAttribute('height');
   }
+}
+
+/**
+ * Render a single written note on a VexFlow SVG staff inside `container`.
+ */
+export function renderSingleNote(container, note, clef = 'treble') {
+  container.innerHTML = '';
+
+  const VF = window.VexFlow;
+  if (!VF) {
+    showVexFlowError(container);
+    return;
+  }
+
+  drawStaffNote(container, VF, note, clef);
+}
+
+/**
+ * Render both the written question note staff and the sounding concert pitch
+ * note staff side-by-side inside `container`.
+ */
+export function renderAnswerStaves(container, question) {
+  container.innerHTML = '';
+
+  const VF = window.VexFlow;
+  if (!VF) {
+    showVexFlowError(container);
+    return;
+  }
+
+  const keyInfo = HORN_KEYS[question.hornKey] ?? HORN_KEYS.F;
+  const concertClef = getConcertClef(question.concert);
+  const compactLayout = {
+    width: 196,
+    height: 195,
+    staveWidth: 162,
+    staveY: 44,
+    formatInset: 72,
+  };
+
+  const writtenPane = document.createElement('div');
+  writtenPane.className = 'staff-pane';
+
+  const writtenLabel = document.createElement('span');
+  writtenLabel.className = 'staff-pane-label';
+  writtenLabel.textContent = keyInfo.shortName ?? keyInfo.fullName;
+
+  const writtenSvgWrap = document.createElement('div');
+  writtenSvgWrap.className = 'staff-pane-svg';
+  writtenPane.append(writtenLabel, writtenSvgWrap);
+
+  const arrow = document.createElement('span');
+  arrow.className = 'staff-pair-arrow';
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '→';
+
+  const concertPane = document.createElement('div');
+  concertPane.className = 'staff-pane';
+
+  const concertLabel = document.createElement('span');
+  concertLabel.className = 'staff-pane-label is-concert';
+  concertLabel.textContent = 'Concert Pitch';
+
+  const concertSvgWrap = document.createElement('div');
+  concertSvgWrap.className = 'staff-pane-svg';
+  concertPane.append(concertLabel, concertSvgWrap);
+
+  container.append(writtenPane, arrow, concertPane);
+
+  drawStaffNote(writtenSvgWrap, VF, question.written, question.clef, compactLayout);
+  drawStaffNote(concertSvgWrap, VF, question.concert, concertClef, compactLayout);
 }

@@ -364,49 +364,83 @@ button:focus-visible {
 .topbar-controls {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  max-width: 316px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
-.segmented-control {
-  display: inline-flex;
-  align-items: center;
-  background-color: var(--bg-surface-muted);
-  border: 1px solid var(--border-subtle);
+.topbar-select-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 40px;
   border-radius: 12px;
-  padding: 3px;
-  gap: 2px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-.seg-btn {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 9px;
+.topbar-select-field:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-key-hover);
+}
+
+.topbar-select-field:focus-within {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.topbar-select-label {
+  position: absolute;
+  top: 4px;
+  left: 9px;
+  right: 20px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-select {
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 12px;
+  padding: 14px 20px 2px 9px;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--ink-secondary);
+  line-height: 1.15;
+  color: var(--ink-primary);
+  cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.seg-btn.is-active {
-  background-color: var(--bg-surface);
-  color: var(--ink-primary);
-  box-shadow: 0 1px 3px rgba(28, 27, 24, 0.1);
+.topbar-select:focus {
+  outline: none;
 }
 
-.key-select {
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-surface);
-  color: var(--ink-primary);
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
+.topbar-select-chevron {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  color: var(--ink-secondary);
+  pointer-events: none;
 }
 
 .quiz-status-row {
@@ -508,12 +542,78 @@ button:focus-visible {
   justify-content: center;
 }
 
-.staff-render svg {
+.staff-render > svg {
   width: 100%;
   height: 100%;
   max-width: 320px;
   max-height: 195px;
   display: block;
+}
+
+.staff-render.is-dual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px;
+}
+
+.staff-pane {
+  min-width: 0;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.staff-pane-label {
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  background-color: var(--bg-surface-muted);
+  border-radius: var(--radius-pill);
+  padding: 2px 8px;
+  margin-bottom: -10px;
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.staff-pane-label.is-concert {
+  background-color: var(--brass-tint);
+  color: var(--brass-strong);
+}
+
+.staff-pane-svg {
+  width: 100%;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.staff-pane-svg svg {
+  width: 100%;
+  height: auto;
+  max-width: 200px;
+  max-height: 175px;
+  display: block;
+}
+
+.staff-pair-arrow {
+  flex-shrink: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--brass-strong);
+  opacity: 0.7;
+  padding-top: 8px;
 }
 
 .staff-error {
@@ -930,8 +1030,29 @@ button:focus-visible {
 }
 
 @media (max-width: 375px) {
-  .seg-btn {
-    padding: 0 8px;
+  .topbar-controls {
+    gap: 4px;
+  }
+
+  .topbar-select-label {
+    left: 7px;
+    right: 16px;
+    font-size: 0.54rem;
+  }
+
+  .topbar-select {
+    padding: 14px 18px 2px 7px;
     font-size: 0.74rem;
+  }
+
+  .topbar-select-chevron {
+    right: 5px;
+    width: 11px;
+    height: 11px;
+  }
+
+  .staff-pane-label {
+    font-size: 0.62rem;
+    padding: 2px 6px;
   }
 }

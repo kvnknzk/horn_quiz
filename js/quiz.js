@@ -10,11 +10,15 @@ import {
   generateTranspositionQuestion,
   isFingeringMatch,
   normalizeValves,
+  renderAnswerStaves,
   renderSingleNote,
 } from './music.js';
 import {
+  AUDIO_VOICES,
+  getVoice,
   isMuted,
   playConcertNote,
+  setVoice,
   toggleMuted,
   unlockAudio,
 } from './audio.js';
@@ -66,10 +70,9 @@ export function createQuizController({ onBack } = {}) {
   const els = {
     view: document.getElementById('view-quiz'),
     btnBack: document.getElementById('btn-quiz-back'),
-    clefButtons: Array.from(
-      document.querySelectorAll('#quiz-clef-switcher [data-clef]')
-    ),
-    keySwitcher: document.getElementById('quiz-key-switcher'),
+    clefSelect: document.getElementById('select-quiz-clef'),
+    keySelect: document.getElementById('select-quiz-horn-key'),
+    voiceSelect: document.getElementById('select-quiz-voice'),
     btnMute: document.getElementById('btn-quiz-mute'),
     stepBadge: document.getElementById('quiz-step-badge'),
     promptTask: document.getElementById('quiz-prompt-task'),
@@ -148,39 +151,21 @@ export function createQuizController({ onBack } = {}) {
     els.staffCard.classList.remove('is-playing');
   }
 
-  function renderKeySwitcher() {
-    const keys = Object.values(HORN_KEYS);
-    const activeHornKey = progress().hornKey;
-    els.keySwitcher.innerHTML = '';
+  function populateSelectOptions() {
+    els.keySelect.innerHTML = '';
+    for (const hornKey of Object.values(HORN_KEYS)) {
+      const opt = document.createElement('option');
+      opt.value = hornKey.id;
+      opt.textContent = hornKey.optionLabel ?? hornKey.label;
+      els.keySelect.appendChild(opt);
+    }
 
-    if (keys.length <= 3) {
-      els.keySwitcher.className = 'segmented-control';
-      for (const hornKey of keys) {
-        const btn = document.createElement('button');
-        btn.id = `btn-quiz-key-${hornKey.id}`;
-        btn.type = 'button';
-        btn.className = `seg-btn${activeHornKey === hornKey.id ? ' is-active' : ''}`;
-        btn.dataset.hornKey = hornKey.id;
-        btn.setAttribute('aria-pressed', String(activeHornKey === hornKey.id));
-        btn.textContent = hornKey.label;
-        btn.addEventListener('click', () => handleKeyChange(hornKey.id));
-        els.keySwitcher.appendChild(btn);
-      }
-    } else {
-      els.keySwitcher.className = '';
-      const select = document.createElement('select');
-      select.id = 'select-quiz-horn-key';
-      select.className = 'key-select';
-      select.setAttribute('aria-label', 'Horn key');
-      for (const hornKey of keys) {
-        const opt = document.createElement('option');
-        opt.value = hornKey.id;
-        opt.textContent = hornKey.fullName;
-        opt.selected = activeHornKey === hornKey.id;
-        select.appendChild(opt);
-      }
-      select.addEventListener('change', (e) => handleKeyChange(e.target.value));
-      els.keySwitcher.appendChild(select);
+    els.voiceSelect.innerHTML = '';
+    for (const voice of Object.values(AUDIO_VOICES)) {
+      const opt = document.createElement('option');
+      opt.value = voice.id;
+      opt.textContent = voice.label;
+      els.voiceSelect.appendChild(opt);
     }
   }
 
@@ -199,23 +184,9 @@ export function createQuizController({ onBack } = {}) {
 
     els.view.setAttribute('aria-label', mode.ariaLabel);
 
-    for (const btn of els.clefButtons) {
-      const active = btn.dataset.clef === ms.clef;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
-
-    const keyButtons = els.keySwitcher.querySelectorAll('[data-horn-key]');
-    keyButtons.forEach((btn) => {
-      const active = btn.dataset.hornKey === ms.hornKey;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-
-    const keySelect = els.keySwitcher.querySelector('select');
-    if (keySelect) {
-      keySelect.value = ms.hornKey;
-    }
+    els.clefSelect.value = ms.clef;
+    els.keySelect.value = ms.hornKey;
+    els.voiceSelect.value = getVoice();
 
     const isMultiStep = mode.steps.length > 1;
     els.gridStage.classList.toggle('is-mixed-mode', isMultiStep);
@@ -295,11 +266,25 @@ export function createQuizController({ onBack } = {}) {
 
   function renderQuestionStaff() {
     if (!state.currentQuestion) return;
-    renderSingleNote(
-      els.staffRender,
-      state.currentQuestion.written,
-      state.currentQuestion.clef
-    );
+    if (state.phase === 'revealed') {
+      els.staffRender.classList.add('is-dual');
+      els.staffCard.setAttribute(
+        'aria-label',
+        'Musical staves showing written question note and sounding concert pitch note. Tap to play sounding concert pitch.'
+      );
+      renderAnswerStaves(els.staffRender, state.currentQuestion);
+    } else {
+      els.staffRender.classList.remove('is-dual');
+      els.staffCard.setAttribute(
+        'aria-label',
+        'Musical staff showing written note. Tap to play sounding concert pitch.'
+      );
+      renderSingleNote(
+        els.staffRender,
+        state.currentQuestion.written,
+        state.currentQuestion.clef
+      );
+    }
   }
 
   function clearFeedback() {
@@ -392,6 +377,7 @@ export function createQuizController({ onBack } = {}) {
     if (!state.currentQuestion) return;
     clearTimers();
     resetStepInputState(nextStepIndex);
+    renderQuestionStaff();
     syncTopControlsUI();
     syncInputUI();
   }
@@ -418,6 +404,16 @@ export function createQuizController({ onBack } = {}) {
     unlockAudio();
     ms.hornKey = nextKey;
     loadNextQuestion({ playAudio: true });
+  }
+
+  function handleVoiceChange(nextVoiceId) {
+    if (!(nextVoiceId in AUDIO_VOICES) || nextVoiceId === getVoice()) return;
+    setVoice(nextVoiceId);
+    unlockAudio();
+    syncTopControlsUI();
+    if (!isMuted()) {
+      playCurrentPitch();
+    }
   }
 
   function handlePitchClassSelect(pc) {
@@ -493,6 +489,7 @@ export function createQuizController({ onBack } = {}) {
       if (!state.hadWrongAttempt) {
         ms.correctCount += 1;
       }
+      renderQuestionStaff();
       showAnswerBanner('correct');
     } else {
       state.hadWrongAttempt = true;
@@ -533,6 +530,7 @@ export function createQuizController({ onBack } = {}) {
     }
     unlockAudio();
     state.phase = 'revealed';
+    renderQuestionStaff();
     showAnswerBanner('answer');
     syncInputUI();
   }
@@ -617,7 +615,7 @@ export function createQuizController({ onBack } = {}) {
   }
 
   // Bind UI events once
-  renderKeySwitcher();
+  populateSelectOptions();
 
   els.btnBack.addEventListener('click', () => {
     clearTimers();
@@ -625,9 +623,9 @@ export function createQuizController({ onBack } = {}) {
     onBack?.();
   });
 
-  for (const btn of els.clefButtons) {
-    btn.addEventListener('click', () => handleClefChange(btn.dataset.clef));
-  }
+  els.clefSelect.addEventListener('change', (e) => handleClefChange(e.target.value));
+  els.keySelect.addEventListener('change', (e) => handleKeyChange(e.target.value));
+  els.voiceSelect.addEventListener('change', (e) => handleVoiceChange(e.target.value));
 
   els.btnMute.addEventListener('click', handleMuteToggle);
   els.staffCard.addEventListener('click', handleStaffReplay);

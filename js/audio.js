@@ -6,6 +6,8 @@
  */
 
 const MUTE_STORAGE_KEY = 'horn_quiz_muted';
+const VOICE_STORAGE_KEY = 'horn_quiz_voice';
+const DEFAULT_VOICE_ID = 'horn';
 export const CONCERT_A4_HZ = 442;
 export const DEFAULT_NOTE_DURATION_SEC = 1.5;
 
@@ -28,11 +30,33 @@ const HORN_SAMPLES = [
   { id: 'F5', midi: 77, rootFreq: 698.78, url: './assets/audio/horn/F5.mp3' },
 ];
 
+/**
+ * Extensible registry of playback voices.
+ * Add additional sampled instruments (`type: 'sample', samples: [...]`)
+ * or synthesized voices (`type: 'synth'`) here.
+ */
+export const AUDIO_VOICES = {
+  horn: {
+    id: 'horn',
+    label: 'Horn',
+    fullName: 'French Horn',
+    type: 'sample',
+    samples: HORN_SAMPLES,
+  },
+  synth: {
+    id: 'synth',
+    label: 'Synth',
+    fullName: 'Brass Synth',
+    type: 'synth',
+  },
+};
+
 let audioCtx = null;
 let masterGain = null;
 let activeVoiceStop = null;
 let activePlayToken = 0;
 let muted = readStoredMute();
+let currentVoiceId = readStoredVoice();
 
 const sampleBuffers = new Map();
 const pendingSampleLoads = new Map();
@@ -48,6 +72,26 @@ function readStoredMute() {
 function writeStoredMute(value) {
   try {
     window.localStorage.setItem(MUTE_STORAGE_KEY, String(value));
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+}
+
+function readStoredVoice() {
+  try {
+    const stored = window.localStorage.getItem(VOICE_STORAGE_KEY);
+    if (stored && stored in AUDIO_VOICES) {
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+  return DEFAULT_VOICE_ID;
+}
+
+function writeStoredVoice(value) {
+  try {
+    window.localStorage.setItem(VOICE_STORAGE_KEY, value);
   } catch {
     // Ignore storage errors in restricted contexts
   }
@@ -69,12 +113,12 @@ export function midiToFrequency(midi, referenceA4 = CONCERT_A4_HZ) {
   return referenceA4 * Math.pow(2, (midi - 69) / 12);
 }
 
-function findNearestSample(midi) {
-  let best = HORN_SAMPLES[0];
+function findNearestSample(midi, samples) {
+  let best = samples[0];
   let bestDist = Math.abs(midi - best.midi);
 
-  for (let i = 1; i < HORN_SAMPLES.length; i += 1) {
-    const candidate = HORN_SAMPLES[i];
+  for (let i = 1; i < samples.length; i += 1) {
+    const candidate = samples[i];
     const dist = Math.abs(midi - candidate.midi);
     // Strict `<` keeps ties (e.g. G4 between C4 and D5) on the lower sample,
     // which pitches upward naturally without darkening the attack.
@@ -87,11 +131,16 @@ function findNearestSample(midi) {
   return best;
 }
 
-function loadSampleBuffer(ctx, sample) {
-  const cached = sampleBuffers.get(sample.id);
+function getSampleCacheKey(voiceId, sampleId) {
+  return `${voiceId}:${sampleId}`;
+}
+
+function loadSampleBuffer(ctx, voiceId, sample) {
+  const cacheKey = getSampleCacheKey(voiceId, sample.id);
+  const cached = sampleBuffers.get(cacheKey);
   if (cached) return Promise.resolve(cached);
 
-  const inFlight = pendingSampleLoads.get(sample.id);
+  const inFlight = pendingSampleLoads.get(cacheKey);
   if (inFlight) return inFlight;
 
   const promise = fetch(sample.url)
@@ -101,27 +150,55 @@ function loadSampleBuffer(ctx, sample) {
     })
     .then((arrayBuf) => ctx.decodeAudioData(arrayBuf))
     .then((audioBuf) => {
-      sampleBuffers.set(sample.id, audioBuf);
-      pendingSampleLoads.delete(sample.id);
+      sampleBuffers.set(cacheKey, audioBuf);
+      pendingSampleLoads.delete(cacheKey);
       return audioBuf;
     })
     .catch(() => {
-      pendingSampleLoads.delete(sample.id);
+      pendingSampleLoads.delete(cacheKey);
       return null;
     });
 
-  pendingSampleLoads.set(sample.id, promise);
+  pendingSampleLoads.set(cacheKey, promise);
   return promise;
 }
 
-export function preloadHornSamples() {
+export function preloadVoiceSamples(voiceId = currentVoiceId) {
+  const voice = AUDIO_VOICES[voiceId];
+  if (!voice || voice.type !== 'sample' || !voice.samples?.length) return;
+
   const ctx = ensureAudioContext();
   if (!ctx) return;
-  for (const sample of HORN_SAMPLES) {
-    if (!sampleBuffers.has(sample.id) && !pendingSampleLoads.has(sample.id)) {
-      loadSampleBuffer(ctx, sample);
+
+  for (const sample of voice.samples) {
+    const cacheKey = getSampleCacheKey(voice.id, sample.id);
+    if (!sampleBuffers.has(cacheKey) && !pendingSampleLoads.has(cacheKey)) {
+      loadSampleBuffer(ctx, voice.id, sample);
     }
   }
+}
+
+export function preloadHornSamples() {
+  preloadVoiceSamples('horn');
+}
+
+export function getVoice() {
+  return currentVoiceId;
+}
+
+export function setVoice(nextVoiceId) {
+  if (!(nextVoiceId in AUDIO_VOICES)) {
+    return currentVoiceId;
+  }
+  if (nextVoiceId !== currentVoiceId && activeVoiceStop) {
+    activeVoiceStop();
+  }
+  currentVoiceId = nextVoiceId;
+  writeStoredVoice(currentVoiceId);
+  if (audioCtx) {
+    preloadVoiceSamples(currentVoiceId);
+  }
+  return currentVoiceId;
 }
 
 export function isMuted() {
@@ -157,7 +234,7 @@ export function unlockAudio() {
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
-    preloadHornSamples();
+    preloadVoiceSamples(currentVoiceId);
     return true;
   } catch {
     return false;
@@ -303,8 +380,8 @@ function startSynthFallbackVoice(ctx, midi, durationSec, isCancelled) {
 }
 
 /**
- * Play a French horn tone at the given MIDI pitch tuned to A4 = 442 Hz.
- * Uses real VSCO-2 CE horn samples when available, with a brass synth fallback.
+ * Play a tone at the given MIDI pitch tuned to A4 = 442 Hz using the selected voice.
+ * Sampled voices fall back to the brass synth if offline or decoding fails.
  * Returns duration in milliseconds if played, or 0 if muted/unavailable.
  */
 export function playConcertNote(
@@ -338,15 +415,23 @@ export function playConcertNote(
 
   const isCancelled = () => cancelled || token !== activePlayToken || (muted && !force);
 
-  const sample = findNearestSample(midi);
+  const voice = AUDIO_VOICES[currentVoiceId] ?? AUDIO_VOICES[DEFAULT_VOICE_ID];
+
+  if (voice.type !== 'sample' || !voice.samples?.length) {
+    startSynthFallbackVoice(ctx, midi, durationSec, isCancelled);
+    return Math.round(durationSec * 1000);
+  }
+
+  const sample = findNearestSample(midi, voice.samples);
   const targetFreq = midiToFrequency(midi);
   const playbackRate = targetFreq / sample.rootFreq;
+  const cacheKey = getSampleCacheKey(voice.id, sample.id);
 
-  const cachedBuffer = sampleBuffers.get(sample.id);
+  const cachedBuffer = sampleBuffers.get(cacheKey);
   if (cachedBuffer) {
     startSampleVoice(ctx, cachedBuffer, playbackRate, durationSec, isCancelled);
   } else {
-    loadSampleBuffer(ctx, sample).then((buffer) => {
+    loadSampleBuffer(ctx, voice.id, sample).then((buffer) => {
       if (isCancelled()) return;
       if (buffer) {
         startSampleVoice(ctx, buffer, playbackRate, durationSec, isCancelled);
@@ -354,7 +439,7 @@ export function playConcertNote(
         startSynthFallbackVoice(ctx, midi, durationSec, isCancelled);
       }
     });
-    preloadHornSamples();
+    preloadVoiceSamples(voice.id);
   }
 
   return Math.round(durationSec * 1000);

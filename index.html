@@ -78,15 +78,37 @@
         </button>
 
         <div class="topbar-controls">
-          <div id="quiz-clef-switcher" class="segmented-control" role="group" aria-label="Clef">
-            <button id="btn-quiz-clef-random" class="seg-btn is-active" type="button" data-clef="random" aria-pressed="true">Mix</button>
-            <button id="btn-quiz-clef-treble" class="seg-btn" type="button" data-clef="treble" aria-pressed="false">Treble</button>
-            <button id="btn-quiz-clef-bass" class="seg-btn" type="button" data-clef="bass" aria-pressed="false">Bass</button>
-          </div>
+          <label class="topbar-select-field" for="select-quiz-clef">
+            <span class="topbar-select-label">Clef</span>
+            <select id="select-quiz-clef" class="topbar-select" aria-label="Clef">
+              <option value="random">Mix</option>
+              <option value="treble">Treble</option>
+              <option value="bass">Bass</option>
+            </select>
+            <svg class="topbar-select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4"/>
+            </svg>
+          </label>
 
-          <div id="quiz-key-switcher" class="segmented-control" role="group" aria-label="Horn key">
-            <!-- Populated dynamically from HORN_KEYS for extensibility -->
-          </div>
+          <label class="topbar-select-field" for="select-quiz-horn-key">
+            <span class="topbar-select-label">Key</span>
+            <select id="select-quiz-horn-key" class="topbar-select" aria-label="Horn key">
+              <!-- Populated dynamically from HORN_KEYS -->
+            </select>
+            <svg class="topbar-select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4"/>
+            </svg>
+          </label>
+
+          <label class="topbar-select-field" for="select-quiz-voice">
+            <span class="topbar-select-label">Voice</span>
+            <select id="select-quiz-voice" class="topbar-select" aria-label="Voice">
+              <!-- Populated dynamically from AUDIO_VOICES -->
+            </select>
+            <svg class="topbar-select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6l4 4 4-4"/>
+            </svg>
+          </label>
         </div>
 
         <button id="btn-quiz-mute" class="icon-btn" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute / Unmute">
