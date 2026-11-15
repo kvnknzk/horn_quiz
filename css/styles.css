@@ -706,28 +706,6 @@ button:focus-visible {
   color: var(--brass-strong);
 }
 
-.feedback-banner.is-correct::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 3px;
-  width: 100%;
-  background-color: var(--correct-ink);
-  opacity: 0.35;
-  transform-origin: left;
-  animation: auto-advance-progress var(--auto-advance-ms, 2200ms) linear forwards;
-}
-
-@keyframes auto-advance-progress {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
 /* Answer Keypad (12-Note Chromatic Grid & 4-Column Fingering Plate) */
 
 .answer-pad {

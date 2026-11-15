@@ -23,9 +23,6 @@ import {
   unlockAudio,
 } from './audio.js';
 
-const STEP_ADVANCE_MS = 1500;
-const NEXT_NOTE_ADVANCE_MS = 2200;
-
 const KEY_TO_PITCH_CLASS = {
   c: 0,
   d: 2,
@@ -118,7 +115,6 @@ export function createQuizController({ onBack } = {}) {
     selectedSide: null,
     selectedValves: new Set(),
     currentQuestion: null,
-    autoAdvanceTimer: null,
     playingPulseTimer: null,
   };
 
@@ -140,10 +136,6 @@ export function createQuizController({ onBack } = {}) {
   }
 
   function clearTimers() {
-    if (state.autoAdvanceTimer) {
-      window.clearTimeout(state.autoAdvanceTimer);
-      state.autoAdvanceTimer = null;
-    }
     if (state.playingPulseTimer) {
       window.clearTimeout(state.playingPulseTimer);
       state.playingPulseTimer = null;
@@ -289,7 +281,6 @@ export function createQuizController({ onBack } = {}) {
 
   function clearFeedback() {
     els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
-    els.feedbackBanner.style.removeProperty('--auto-advance-ms');
     els.feedbackText.textContent = '';
     els.feedbackSub.textContent = '';
     els.feedbackSub.hidden = true;
@@ -299,11 +290,9 @@ export function createQuizController({ onBack } = {}) {
     if (!state.currentQuestion) return;
     const { concert } = state.currentQuestion;
     const prefix = mode === 'correct' ? 'Correct' : 'Answer';
-    const advanceMs = hasNextStep() ? STEP_ADVANCE_MS : NEXT_NOTE_ADVANCE_MS;
 
     els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
     els.feedbackBanner.classList.add(mode === 'correct' ? 'is-correct' : 'is-answer');
-    els.feedbackBanner.style.setProperty('--auto-advance-ms', `${advanceMs}ms`);
     els.feedbackText.textContent = `${prefix} — Concert ${concert.germanFeedbackWithOctave}`;
 
     if (hasNextStep()) {
@@ -505,22 +494,6 @@ export function createQuizController({ onBack } = {}) {
 
     if (!isMuted()) {
       playCurrentPitch();
-    }
-
-    if (correct) {
-      const expectedMode = state.modeId;
-      const expectedStepIndex = state.stepIndex;
-      const delayMs = hasNextStep() ? STEP_ADVANCE_MS : NEXT_NOTE_ADVANCE_MS;
-      state.autoAdvanceTimer = window.setTimeout(() => {
-        if (
-          state.active &&
-          state.phase === 'revealed' &&
-          state.modeId === expectedMode &&
-          state.stepIndex === expectedStepIndex
-        ) {
-          advanceStepOrQuestion();
-        }
-      }, delayMs);
     }
   }
 

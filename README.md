@@ -57,7 +57,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   - **Enharmonic equivalents are accepted** as correct.
   - When unmuted, plays the **sounding concert pitch** when a new question appears and on submit (tapping the staff replays it).
   - After submitting:
-    - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, reveals both the written and concert pitch staves, and auto-advances (or allows tapping **Next** immediately).
+    - On **Correct**: shows the concert pitch name and acceptable `B` and `F` horn fingerings, reveals both the written and concert pitch staves, and waits for the user to tap **Next** (so they can review the answer before continuing).
     - On **Wrong**: keeps the keypad unlocked so another answer can be entered immediately without clicking a Retry button, and displays **Show Answer** alongside **Submit**.
 
 ### Quiz 2: Fingering
@@ -74,8 +74,8 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 ### Quiz 3: Mixed
 - **Display & Top Bar:** Same VexFlow staff (expanding to written + concert pitch staves on answer reveal), Clef / Key / Voice dropdowns, audio replay, and mute toggle, plus a `1/2` / `2/2` step badge.
 - **Alternating Two-Step Flow:**
-  1. **Step 1/2 (Transposition):** Displays a written note and asks for its concert pitch on the 12-note chromatic grid. After answering correctly (or revealing), briefly shows both written and concert pitch staves, then returns to the single written note staff for Step 2/2 (without spoiling the fingerings).
-  2. **Step 2/2 (Fingering):** Keeps the same written note on the staff and asks for the double horn fingering (`B` / `F` + valves `1`, `2`, `3`). After answering correctly (or revealing), shows the concert pitch, acceptable fingerings, and both written & concert pitch staves, then advances to a new note for Step 1/2.
+  1. **Step 1/2 (Transposition):** Displays a written note and asks for its concert pitch on the 12-note chromatic grid. After answering correctly (or revealing), shows both written and concert pitch staves until the user taps **Fingering →**, then returns to the single written note staff for Step 2/2 (without spoiling the fingerings).
+  2. **Step 2/2 (Fingering):** Keeps the same written note on the staff and asks for the double horn fingering (`B` / `F` + valves `1`, `2`, `3`). After answering correctly (or revealing), shows the concert pitch, acceptable fingerings, and both written & concert pitch staves until the user taps **Next →**.
 - **Immediate Retry:** Both steps allow immediately entering another answer after a wrong attempt without a Retry button.
 
 ---
