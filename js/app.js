@@ -3,18 +3,14 @@
  */
 
 import { unlockAudio } from './audio.js';
-import { createTranspositionQuiz } from './transposition.js';
-import { createFingeringQuiz } from './fingering.js';
-import { createMixedQuiz } from './mixed.js';
+import { QUIZ_MODES, createQuizController } from './quiz.js';
 
 const views = {
   landing: document.getElementById('view-landing'),
-  transposition: document.getElementById('view-transposition'),
-  fingering: document.getElementById('view-fingering'),
-  mixed: document.getElementById('view-mixed'),
+  quiz: document.getElementById('view-quiz'),
 };
 
-const quizControllers = {};
+let quizController = null;
 
 function showView(name) {
   for (const [key, el] of Object.entries(views)) {
@@ -25,13 +21,11 @@ function showView(name) {
 }
 
 function navigateTo(route) {
-  for (const controller of Object.values(quizControllers)) {
-    controller.leave?.();
-  }
+  quizController?.leave();
 
-  if (route === 'transposition' || route === 'fingering' || route === 'mixed') {
-    showView(route);
-    quizControllers[route].enter();
+  if (route in QUIZ_MODES) {
+    showView('quiz');
+    quizController.enter(route);
     return;
   }
 
@@ -39,33 +33,17 @@ function navigateTo(route) {
 }
 
 function init() {
-  quizControllers.transposition = createTranspositionQuiz({
-    onBack: () => navigateTo('landing'),
-  });
-  quizControllers.fingering = createFingeringQuiz({
-    onBack: () => navigateTo('landing'),
-  });
-  quizControllers.mixed = createMixedQuiz({
+  quizController = createQuizController({
     onBack: () => navigateTo('landing'),
   });
 
-  const btnTransposition = document.getElementById('btn-launch-transposition');
-  btnTransposition?.addEventListener('click', () => {
-    unlockAudio();
-    navigateTo('transposition');
-  });
-
-  const btnFingering = document.getElementById('btn-launch-fingering');
-  btnFingering?.addEventListener('click', () => {
-    unlockAudio();
-    navigateTo('fingering');
-  });
-
-  const btnMixed = document.getElementById('btn-launch-mixed');
-  btnMixed?.addEventListener('click', () => {
-    unlockAudio();
-    navigateTo('mixed');
-  });
+  const launcherButtons = document.querySelectorAll('#view-landing .quiz-card[data-quiz]');
+  for (const btn of launcherButtons) {
+    btn.addEventListener('click', () => {
+      unlockAudio();
+      navigateTo(btn.dataset.quiz);
+    });
+  }
 
   showView('landing');
 }

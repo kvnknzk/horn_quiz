@@ -25,9 +25,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   │   ├── app.js            # View router & shared state
   │   ├── audio.js          # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
   │   ├── music.js          # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
-  │   ├── transposition.js  # Quiz 1: Transposition quiz module
-  │   ├── fingering.js      # Quiz 2: Fingering quiz module
-  │   └── mixed.js          # Quiz 3: Mixed mode (Transposition → Fingering) module
+  │   └── quiz.js           # Unified quiz controller (Transposition, Fingering, Mixed modes)
   ├── wrangler.jsonc        # Cloudflare Workers Static Assets config
   └── README.md
   ```

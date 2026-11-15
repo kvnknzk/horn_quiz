@@ -1,7 +1,6 @@
 /**
- * Quiz 3: Mixed mode quiz module.
- * Alternates between Transposition (Step 1/2) and Fingering (Step 2/2)
- * on the same written note before advancing to a new note.
+ * Shared quiz controller powering all quiz modes (Transposition, Fingering, Mixed)
+ * inside the single #view-quiz shell.
  */
 
 import {
@@ -34,60 +33,108 @@ const KEY_TO_PITCH_CLASS = {
   h: 11, // German H = B natural
 };
 
-export function createMixedQuiz({ onBack } = {}) {
+export const QUIZ_MODES = {
+  transposition: {
+    id: 'transposition',
+    ariaLabel: 'Transposition Quiz',
+    steps: ['transposition'],
+  },
+  fingering: {
+    id: 'fingering',
+    ariaLabel: 'Fingering Quiz',
+    steps: ['fingering'],
+  },
+  mixed: {
+    id: 'mixed',
+    ariaLabel: 'Mixed Quiz',
+    steps: ['transposition', 'fingering'],
+  },
+};
+
+function createModeProgress() {
+  return {
+    clef: 'random',
+    hornKey: 'F',
+    correctCount: 0,
+    totalCount: 0,
+    previousWrittenId: null,
+    previousConcertPitchClass: null,
+  };
+}
+
+export function createQuizController({ onBack } = {}) {
   const els = {
-    view: document.getElementById('view-mixed'),
-    btnBack: document.getElementById('btn-mixed-back-home'),
+    view: document.getElementById('view-quiz'),
+    btnBack: document.getElementById('btn-quiz-back'),
     clefButtons: Array.from(
-      document.querySelectorAll('#mixed-clef-switcher [data-clef]')
+      document.querySelectorAll('#quiz-clef-switcher [data-clef]')
     ),
-    keySwitcher: document.getElementById('mixed-key-switcher'),
-    btnMute: document.getElementById('btn-mixed-mute-toggle'),
-    stepBadge: document.getElementById('mixed-step-badge'),
-    promptTask: document.getElementById('mixed-prompt-task'),
-    keyContextLabel: document.getElementById('mixed-key-context-label'),
-    scorePill: document.getElementById('mixed-score'),
-    staffCard: document.getElementById('mixed-staff-replay-btn'),
-    staffRender: document.getElementById('mixed-staff-render'),
-    staffHintText: document.getElementById('mixed-staff-hint-text'),
-    feedbackBanner: document.getElementById('mixed-feedback-banner'),
-    feedbackText: document.getElementById('mixed-feedback-text'),
-    feedbackSub: document.getElementById('mixed-feedback-sub'),
-    chromaticGrid: document.getElementById('mixed-chromatic-grid'),
-    fingeringGrid: document.getElementById('mixed-fingering-grid'),
+    keySwitcher: document.getElementById('quiz-key-switcher'),
+    btnMute: document.getElementById('btn-quiz-mute'),
+    stepBadge: document.getElementById('quiz-step-badge'),
+    promptTask: document.getElementById('quiz-prompt-task'),
+    keyContextLabel: document.getElementById('quiz-key-context-label'),
+    scorePill: document.getElementById('quiz-score'),
+    staffCard: document.getElementById('quiz-staff-replay-btn'),
+    staffRender: document.getElementById('quiz-staff-render'),
+    staffHintText: document.getElementById('quiz-staff-hint-text'),
+    feedbackBanner: document.getElementById('quiz-feedback-banner'),
+    feedbackText: document.getElementById('quiz-feedback-text'),
+    feedbackSub: document.getElementById('quiz-feedback-sub'),
+    gridStage: document.getElementById('quiz-grid-stage'),
+    chromaticGrid: document.getElementById('quiz-chromatic-grid'),
+    fingeringGrid: document.getElementById('quiz-fingering-grid'),
     pcButtons: Array.from(
-      document.querySelectorAll('#mixed-chromatic-grid .pc-btn[data-pc]')
+      document.querySelectorAll('#quiz-chromatic-grid .pc-btn[data-pc]')
     ),
     sideButtons: Array.from(
-      document.querySelectorAll('#mixed-fingering-grid [data-side]')
+      document.querySelectorAll('#quiz-fingering-grid [data-side]')
     ),
     valveButtons: Array.from(
-      document.querySelectorAll('#mixed-fingering-grid [data-valve]')
+      document.querySelectorAll('#quiz-fingering-grid [data-valve]')
     ),
-    btnSubmitNext: document.getElementById('btn-mixed-submit-next'),
-    submitBtnLabel: document.getElementById('mixed-submit-btn-label'),
-    btnShowAnswer: document.getElementById('btn-mixed-show-answer'),
+    btnSubmitNext: document.getElementById('btn-quiz-submit-next'),
+    submitBtnLabel: document.getElementById('quiz-submit-btn-label'),
+    btnShowAnswer: document.getElementById('btn-quiz-show-answer'),
+  };
+
+  const modeProgress = {
+    transposition: createModeProgress(),
+    fingering: createModeProgress(),
+    mixed: createModeProgress(),
   };
 
   const state = {
     active: false,
-    clef: 'random',
-    hornKey: 'F',
-    step: 'transposition', // 'transposition' | 'fingering'
-    selectedPitchClass: null,
-    selectedSide: null,
-    selectedValves: new Set(),
+    modeId: 'transposition',
+    stepIndex: 0,
     phase: 'answering', // 'answering' | 'wrong' | 'revealed'
     questionGraded: false,
     hadWrongAttempt: false,
+    selectedPitchClass: null,
+    selectedSide: null,
+    selectedValves: new Set(),
     currentQuestion: null,
-    previousWrittenId: null,
-    previousConcertPitchClass: null,
-    correctCount: 0,
-    totalCount: 0,
     autoAdvanceTimer: null,
     playingPulseTimer: null,
   };
+
+  function currentMode() {
+    return QUIZ_MODES[state.modeId] ?? QUIZ_MODES.transposition;
+  }
+
+  function currentStep() {
+    const mode = currentMode();
+    return mode.steps[state.stepIndex] ?? mode.steps[0];
+  }
+
+  function hasNextStep() {
+    return state.stepIndex + 1 < currentMode().steps.length;
+  }
+
+  function progress() {
+    return modeProgress[state.modeId];
+  }
 
   function clearTimers() {
     if (state.autoAdvanceTimer) {
@@ -103,17 +150,18 @@ export function createMixedQuiz({ onBack } = {}) {
 
   function renderKeySwitcher() {
     const keys = Object.values(HORN_KEYS);
+    const activeHornKey = progress().hornKey;
     els.keySwitcher.innerHTML = '';
 
     if (keys.length <= 3) {
       els.keySwitcher.className = 'segmented-control';
       for (const hornKey of keys) {
         const btn = document.createElement('button');
-        btn.id = `btn-mixed-key-${hornKey.id}`;
+        btn.id = `btn-quiz-key-${hornKey.id}`;
         btn.type = 'button';
-        btn.className = `seg-btn${state.hornKey === hornKey.id ? ' is-active' : ''}`;
+        btn.className = `seg-btn${activeHornKey === hornKey.id ? ' is-active' : ''}`;
         btn.dataset.hornKey = hornKey.id;
-        btn.setAttribute('aria-pressed', String(state.hornKey === hornKey.id));
+        btn.setAttribute('aria-pressed', String(activeHornKey === hornKey.id));
         btn.textContent = hornKey.label;
         btn.addEventListener('click', () => handleKeyChange(hornKey.id));
         els.keySwitcher.appendChild(btn);
@@ -121,14 +169,14 @@ export function createMixedQuiz({ onBack } = {}) {
     } else {
       els.keySwitcher.className = '';
       const select = document.createElement('select');
-      select.id = 'select-mixed-horn-key';
+      select.id = 'select-quiz-horn-key';
       select.className = 'key-select';
       select.setAttribute('aria-label', 'Horn key');
       for (const hornKey of keys) {
         const opt = document.createElement('option');
         opt.value = hornKey.id;
         opt.textContent = hornKey.fullName;
-        opt.selected = state.hornKey === hornKey.id;
+        opt.selected = activeHornKey === hornKey.id;
         select.appendChild(opt);
       }
       select.addEventListener('change', (e) => handleKeyChange(e.target.value));
@@ -145,38 +193,48 @@ export function createMixedQuiz({ onBack } = {}) {
   }
 
   function syncTopControlsUI() {
+    const mode = currentMode();
+    const ms = progress();
+    const step = currentStep();
+
+    els.view.setAttribute('aria-label', mode.ariaLabel);
+
     for (const btn of els.clefButtons) {
-      const active = btn.dataset.clef === state.clef;
+      const active = btn.dataset.clef === ms.clef;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
 
     const keyButtons = els.keySwitcher.querySelectorAll('[data-horn-key]');
     keyButtons.forEach((btn) => {
-      const active = btn.dataset.hornKey === state.hornKey;
+      const active = btn.dataset.hornKey === ms.hornKey;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
 
     const keySelect = els.keySwitcher.querySelector('select');
     if (keySelect) {
-      keySelect.value = state.hornKey;
+      keySelect.value = ms.hornKey;
     }
 
-    const isTransposition = state.step === 'transposition';
-    els.stepBadge.textContent = isTransposition ? '1/2' : '2/2';
-    els.promptTask.textContent = isTransposition
-      ? 'Concert pitch for'
-      : 'Fingering for';
+    const isMultiStep = mode.steps.length > 1;
+    els.gridStage.classList.toggle('is-mixed-mode', isMultiStep);
+    els.stepBadge.hidden = !isMultiStep;
+    if (isMultiStep) {
+      els.stepBadge.textContent = `${state.stepIndex + 1}/${mode.steps.length}`;
+    }
 
-    const activeKeyObj = HORN_KEYS[state.hornKey] ?? HORN_KEYS.F;
+    els.promptTask.textContent =
+      step === 'transposition' ? 'Concert pitch for' : 'Fingering for';
+
+    const activeKeyObj = HORN_KEYS[ms.hornKey] ?? HORN_KEYS.F;
     els.keyContextLabel.textContent = activeKeyObj.fullName;
-    els.scorePill.textContent = `${state.correctCount} / ${state.totalCount}`;
+    els.scorePill.textContent = `${ms.correctCount} / ${ms.totalCount}`;
   }
 
   function syncInputUI() {
     const isLocked = state.phase === 'revealed';
-    const isTransposition = state.step === 'transposition';
+    const isTransposition = currentStep() === 'transposition';
 
     els.chromaticGrid.hidden = !isTransposition;
     els.fingeringGrid.hidden = isTransposition;
@@ -210,7 +268,7 @@ export function createMixedQuiz({ onBack } = {}) {
     if (state.phase === 'revealed') {
       els.btnSubmitNext.disabled = false;
       els.btnSubmitNext.classList.add('is-next-mode');
-      els.submitBtnLabel.textContent = isTransposition ? 'Fingering →' : 'Next →';
+      els.submitBtnLabel.textContent = hasNextStep() ? 'Fingering →' : 'Next →';
       return;
     }
 
@@ -235,6 +293,15 @@ export function createMixedQuiz({ onBack } = {}) {
     }
   }
 
+  function renderQuestionStaff() {
+    if (!state.currentQuestion) return;
+    renderSingleNote(
+      els.staffRender,
+      state.currentQuestion.written,
+      state.currentQuestion.clef
+    );
+  }
+
   function clearFeedback() {
     els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
     els.feedbackBanner.style.removeProperty('--auto-advance-ms');
@@ -247,19 +314,27 @@ export function createMixedQuiz({ onBack } = {}) {
     if (!state.currentQuestion) return;
     const { concert } = state.currentQuestion;
     const prefix = mode === 'correct' ? 'Correct' : 'Answer';
+    const advanceMs = hasNextStep() ? STEP_ADVANCE_MS : NEXT_NOTE_ADVANCE_MS;
 
     els.feedbackBanner.classList.remove('is-correct', 'is-wrong', 'is-answer');
     els.feedbackBanner.classList.add(mode === 'correct' ? 'is-correct' : 'is-answer');
+    els.feedbackBanner.style.setProperty('--auto-advance-ms', `${advanceMs}ms`);
     els.feedbackText.textContent = `${prefix} — Concert ${concert.germanFeedbackWithOctave}`;
 
-    if (state.step === 'transposition') {
-      els.feedbackBanner.style.setProperty('--auto-advance-ms', `${STEP_ADVANCE_MS}ms`);
+    if (hasNextStep()) {
       els.feedbackSub.textContent = 'Next: Fingering for this note';
     } else {
-      els.feedbackBanner.style.setProperty('--auto-advance-ms', `${NEXT_NOTE_ADVANCE_MS}ms`);
       els.feedbackSub.textContent = formatFingeringSummary(concert.midi);
     }
     els.feedbackSub.hidden = false;
+  }
+
+  function showWrongBanner() {
+    els.feedbackBanner.classList.remove('is-correct', 'is-answer');
+    els.feedbackBanner.classList.add('is-wrong');
+    els.feedbackText.textContent = 'Wrong — try again or show the answer';
+    els.feedbackSub.textContent = '';
+    els.feedbackSub.hidden = true;
   }
 
   function playCurrentPitch({ force = false } = {}) {
@@ -277,9 +352,8 @@ export function createMixedQuiz({ onBack } = {}) {
     }
   }
 
-  function loadNextQuestion({ playAudio = true } = {}) {
-    clearTimers();
-    state.step = 'transposition';
+  function resetStepInputState(nextStepIndex) {
+    state.stepIndex = nextStepIndex;
     state.phase = 'answering';
     state.questionGraded = false;
     state.hadWrongAttempt = false;
@@ -287,19 +361,25 @@ export function createMixedQuiz({ onBack } = {}) {
     state.selectedSide = null;
     state.selectedValves.clear();
     clearFeedback();
+  }
 
+  function loadNextQuestion({ playAudio = true } = {}) {
+    clearTimers();
+    resetStepInputState(0);
+
+    const ms = progress();
     const question = generateTranspositionQuestion({
-      clef: state.clef,
-      hornKey: state.hornKey,
-      previousWrittenId: state.previousWrittenId,
-      previousConcertPitchClass: state.previousConcertPitchClass,
+      clef: ms.clef,
+      hornKey: ms.hornKey,
+      previousWrittenId: ms.previousWrittenId,
+      previousConcertPitchClass: ms.previousConcertPitchClass,
     });
 
     state.currentQuestion = question;
-    state.previousWrittenId = question.written.id;
-    state.previousConcertPitchClass = question.concert.pitchClass;
+    ms.previousWrittenId = question.written.id;
+    ms.previousConcertPitchClass = question.concert.pitchClass;
 
-    renderSingleNote(els.staffRender, question.written, question.clef);
+    renderQuestionStaff();
     syncTopControlsUI();
     syncInputUI();
 
@@ -308,37 +388,40 @@ export function createMixedQuiz({ onBack } = {}) {
     }
   }
 
-  function startFingeringStep() {
+  function startStep(nextStepIndex) {
     if (!state.currentQuestion) return;
     clearTimers();
-    state.step = 'fingering';
-    state.phase = 'answering';
-    state.questionGraded = false;
-    state.hadWrongAttempt = false;
-    state.selectedSide = null;
-    state.selectedValves.clear();
-    clearFeedback();
-
+    resetStepInputState(nextStepIndex);
     syncTopControlsUI();
     syncInputUI();
   }
 
+  function advanceStepOrQuestion() {
+    if (hasNextStep()) {
+      startStep(state.stepIndex + 1);
+    } else {
+      loadNextQuestion({ playAudio: true });
+    }
+  }
+
   function handleClefChange(nextClef) {
-    if (nextClef === state.clef) return;
+    const ms = progress();
+    if (nextClef === ms.clef) return;
     unlockAudio();
-    state.clef = nextClef;
+    ms.clef = nextClef;
     loadNextQuestion({ playAudio: true });
   }
 
   function handleKeyChange(nextKey) {
-    if (!HORN_KEYS[nextKey] || nextKey === state.hornKey) return;
+    const ms = progress();
+    if (!HORN_KEYS[nextKey] || nextKey === ms.hornKey) return;
     unlockAudio();
-    state.hornKey = nextKey;
+    ms.hornKey = nextKey;
     loadNextQuestion({ playAudio: true });
   }
 
   function handlePitchClassSelect(pc) {
-    if (state.step !== 'transposition' || state.phase === 'revealed') return;
+    if (currentStep() !== 'transposition' || state.phase === 'revealed') return;
     if (state.phase === 'wrong') {
       state.phase = 'answering';
       clearFeedback();
@@ -348,7 +431,7 @@ export function createMixedQuiz({ onBack } = {}) {
   }
 
   function handleSideSelect(side) {
-    if (state.step !== 'fingering' || state.phase === 'revealed') return;
+    if (currentStep() !== 'fingering' || state.phase === 'revealed') return;
     if (side !== 'B' && side !== 'F') return;
     if (state.phase === 'wrong') {
       if (state.selectedSide === side) return;
@@ -360,7 +443,7 @@ export function createMixedQuiz({ onBack } = {}) {
   }
 
   function handleValveToggle(valve) {
-    if (state.step !== 'fingering' || state.phase === 'revealed') return;
+    if (currentStep() !== 'fingering' || state.phase === 'revealed') return;
     if (valve !== 1 && valve !== 2 && valve !== 3) return;
     if (state.phase === 'wrong') {
       state.phase = 'answering';
@@ -375,7 +458,7 @@ export function createMixedQuiz({ onBack } = {}) {
   }
 
   function handleClearValves() {
-    if (state.step !== 'fingering' || state.phase === 'revealed') return;
+    if (currentStep() !== 'fingering' || state.phase === 'revealed') return;
     if (state.phase === 'wrong') {
       if (state.selectedValves.size === 0) return;
       state.phase = 'answering';
@@ -388,14 +471,15 @@ export function createMixedQuiz({ onBack } = {}) {
   function handleSubmit() {
     if (state.phase !== 'answering' || !state.currentQuestion) return;
 
-    const isTransposition = state.step === 'transposition';
+    const isTransposition = currentStep() === 'transposition';
     if (isTransposition && state.selectedPitchClass === null) return;
     if (!isTransposition && state.selectedSide === null) return;
 
     unlockAudio();
 
+    const ms = progress();
     if (!state.questionGraded) {
-      state.totalCount += 1;
+      ms.totalCount += 1;
       state.questionGraded = true;
     }
 
@@ -407,7 +491,7 @@ export function createMixedQuiz({ onBack } = {}) {
     if (correct) {
       state.phase = 'revealed';
       if (!state.hadWrongAttempt) {
-        state.correctCount += 1;
+        ms.correctCount += 1;
       }
       showAnswerBanner('correct');
     } else {
@@ -416,11 +500,7 @@ export function createMixedQuiz({ onBack } = {}) {
       if (isTransposition) {
         state.selectedPitchClass = null;
       }
-      els.feedbackBanner.classList.remove('is-correct', 'is-answer');
-      els.feedbackBanner.classList.add('is-wrong');
-      els.feedbackText.textContent = 'Wrong — try again or show the answer';
-      els.feedbackSub.textContent = '';
-      els.feedbackSub.hidden = true;
+      showWrongBanner();
     }
 
     syncTopControlsUI();
@@ -431,22 +511,26 @@ export function createMixedQuiz({ onBack } = {}) {
     }
 
     if (correct) {
-      const delayMs = isTransposition ? STEP_ADVANCE_MS : NEXT_NOTE_ADVANCE_MS;
-      const expectedStep = state.step;
+      const expectedMode = state.modeId;
+      const expectedStepIndex = state.stepIndex;
+      const delayMs = hasNextStep() ? STEP_ADVANCE_MS : NEXT_NOTE_ADVANCE_MS;
       state.autoAdvanceTimer = window.setTimeout(() => {
-        if (state.active && state.phase === 'revealed' && state.step === expectedStep) {
-          if (expectedStep === 'transposition') {
-            startFingeringStep();
-          } else {
-            loadNextQuestion({ playAudio: true });
-          }
+        if (
+          state.active &&
+          state.phase === 'revealed' &&
+          state.modeId === expectedMode &&
+          state.stepIndex === expectedStepIndex
+        ) {
+          advanceStepOrQuestion();
         }
       }, delayMs);
     }
   }
 
   function handleShowAnswer() {
-    if (state.phase === 'revealed' || !state.hadWrongAttempt || !state.currentQuestion) return;
+    if (state.phase === 'revealed' || !state.hadWrongAttempt || !state.currentQuestion) {
+      return;
+    }
     unlockAudio();
     state.phase = 'revealed';
     showAnswerBanner('answer');
@@ -458,11 +542,7 @@ export function createMixedQuiz({ onBack } = {}) {
       handleSubmit();
     } else if (state.phase === 'revealed') {
       unlockAudio();
-      if (state.step === 'transposition') {
-        startFingeringStep();
-      } else {
-        loadNextQuestion({ playAudio: true });
-      }
+      advanceStepOrQuestion();
     }
   }
 
@@ -491,7 +571,7 @@ export function createMixedQuiz({ onBack } = {}) {
     const lower = event.key.toLowerCase();
 
     if (state.phase !== 'revealed') {
-      if (state.step === 'transposition') {
+      if (currentStep() === 'transposition') {
         if (lower in KEY_TO_PITCH_CLASS) {
           event.preventDefault();
           handlePitchClassSelect(KEY_TO_PITCH_CLASS[lower]);
@@ -569,9 +649,8 @@ export function createMixedQuiz({ onBack } = {}) {
   window.addEventListener('keydown', handleKeyDown);
 
   return {
-    id: 'mixed',
-    available: true,
-    enter() {
+    enter(modeId = 'transposition') {
+      state.modeId = QUIZ_MODES[modeId] ? modeId : 'transposition';
       state.active = true;
       syncMuteUI();
       loadNextQuestion({ playAudio: true });

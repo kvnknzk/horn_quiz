@@ -446,6 +446,10 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.step-badge[hidden] {
+  display: none;
+}
+
 .score-pill {
   font-size: 0.76rem;
   font-weight: 700;
@@ -633,7 +637,7 @@ button:focus-visible {
   gap: 8px;
 }
 
-.mixed-grid-stage {
+.quiz-grid-stage.is-mixed-mode {
   min-height: calc(3 * clamp(50px, 7.2dvh, 62px) + 16px);
   display: flex;
   flex-direction: column;
@@ -887,7 +891,7 @@ button:focus-visible {
     gap: 6px;
   }
 
-  .mixed-grid-stage {
+  .quiz-grid-stage.is-mixed-mode {
     min-height: 156px;
   }
 
