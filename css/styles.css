@@ -756,6 +756,7 @@ button:focus-visible {
 
 :root[data-theme="dark"] .staff-render svg {
   fill: var(--ink-primary);
+  stroke: var(--ink-primary);
 }
 
 :root[data-theme="dark"] .staff-render svg path:not([fill="none"]),

@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v2';
+const CACHE_VERSION = 'horn-quiz-v3';
 
 const PRECACHE_ASSETS = [
   './',
