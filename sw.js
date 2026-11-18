@@ -1,0 +1,185 @@
+/**
+ * Service Worker for horn_quiz offline PWA support.
+ * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
+ */
+
+const CACHE_VERSION = 'horn-quiz-v1';
+
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/styles.css',
+  './js/app.js',
+  './js/audio.js',
+  './js/music.js',
+  './js/quiz.js',
+  './vendor/vexflow.js',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './assets/fonts/instrument-serif-italic-latin-ext.woff2',
+  './assets/fonts/instrument-serif-italic-latin.woff2',
+  './assets/fonts/instrument-serif-latin-ext.woff2',
+  './assets/fonts/instrument-serif-latin.woff2',
+  './assets/fonts/plus-jakarta-sans-latin-ext.woff2',
+  './assets/fonts/plus-jakarta-sans-latin.woff2',
+  // Horn samples (11 files)
+  './assets/audio/horn/A1.mp3',
+  './assets/audio/horn/A3.mp3',
+  './assets/audio/horn/As2.mp3',
+  './assets/audio/horn/C2.mp3',
+  './assets/audio/horn/C4.mp3',
+  './assets/audio/horn/D3.mp3',
+  './assets/audio/horn/D5.mp3',
+  './assets/audio/horn/Ds2.mp3',
+  './assets/audio/horn/F3.mp3',
+  './assets/audio/horn/F5.mp3',
+  './assets/audio/horn/G2.mp3',
+  // German vocal note clips (62 files)
+  './assets/audio/voice/A2.mp3',
+  './assets/audio/voice/A3.mp3',
+  './assets/audio/voice/A4.mp3',
+  './assets/audio/voice/Ais1.mp3',
+  './assets/audio/voice/Ais2.mp3',
+  './assets/audio/voice/Ais3.mp3',
+  './assets/audio/voice/Ais4.mp3',
+  './assets/audio/voice/As2.mp3',
+  './assets/audio/voice/As3.mp3',
+  './assets/audio/voice/As4.mp3',
+  './assets/audio/voice/B1.mp3',
+  './assets/audio/voice/B2.mp3',
+  './assets/audio/voice/B3.mp3',
+  './assets/audio/voice/B4.mp3',
+  './assets/audio/voice/C2.mp3',
+  './assets/audio/voice/C3.mp3',
+  './assets/audio/voice/C4.mp3',
+  './assets/audio/voice/C5.mp3',
+  './assets/audio/voice/Cis2.mp3',
+  './assets/audio/voice/Cis3.mp3',
+  './assets/audio/voice/Cis4.mp3',
+  './assets/audio/voice/Cis5.mp3',
+  './assets/audio/voice/D2.mp3',
+  './assets/audio/voice/D3.mp3',
+  './assets/audio/voice/D4.mp3',
+  './assets/audio/voice/D5.mp3',
+  './assets/audio/voice/Des2.mp3',
+  './assets/audio/voice/Des3.mp3',
+  './assets/audio/voice/Des4.mp3',
+  './assets/audio/voice/Des5.mp3',
+  './assets/audio/voice/Dis2.mp3',
+  './assets/audio/voice/Dis3.mp3',
+  './assets/audio/voice/Dis4.mp3',
+  './assets/audio/voice/Dis5.mp3',
+  './assets/audio/voice/E2.mp3',
+  './assets/audio/voice/E3.mp3',
+  './assets/audio/voice/E4.mp3',
+  './assets/audio/voice/E5.mp3',
+  './assets/audio/voice/Es2.mp3',
+  './assets/audio/voice/Es3.mp3',
+  './assets/audio/voice/Es4.mp3',
+  './assets/audio/voice/Es5.mp3',
+  './assets/audio/voice/F2.mp3',
+  './assets/audio/voice/F3.mp3',
+  './assets/audio/voice/F4.mp3',
+  './assets/audio/voice/F5.mp3',
+  './assets/audio/voice/Fis2.mp3',
+  './assets/audio/voice/Fis3.mp3',
+  './assets/audio/voice/Fis4.mp3',
+  './assets/audio/voice/G2.mp3',
+  './assets/audio/voice/G3.mp3',
+  './assets/audio/voice/G4.mp3',
+  './assets/audio/voice/Ges2.mp3',
+  './assets/audio/voice/Ges3.mp3',
+  './assets/audio/voice/Ges4.mp3',
+  './assets/audio/voice/Gis2.mp3',
+  './assets/audio/voice/Gis3.mp3',
+  './assets/audio/voice/Gis4.mp3',
+  './assets/audio/voice/H1.mp3',
+  './assets/audio/voice/H2.mp3',
+  './assets/audio/voice/H3.mp3',
+  './assets/audio/voice/H4.mp3',
+];
+
+function isCacheableSameOriginResponse(response) {
+  // Reject non-OK, cross-origin, and redirected responses (e.g., Cloudflare Access login redirects)
+  return Boolean(
+    response &&
+      response.ok &&
+      !response.redirected &&
+      response.type === 'basic'
+  );
+}
+
+async function precacheAssets() {
+  const cache = await caches.open(CACHE_VERSION);
+  await Promise.all(
+    PRECACHE_ASSETS.map(async (assetUrl) => {
+      const request = new Request(assetUrl, {
+        credentials: 'same-origin',
+        cache: 'reload',
+      });
+      const response = await fetch(request);
+      if (!isCacheableSameOriginResponse(response)) {
+        throw new Error(`Precache rejected for ${assetUrl} (status=${response.status}, redirected=${response.redirected})`);
+      }
+      await cache.put(assetUrl, response);
+    })
+  );
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    precacheAssets().then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_VERSION)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/robots.txt')) return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE_VERSION);
+      const cached = await cache.match(request, { ignoreSearch: true });
+      if (cached) {
+        return cached;
+      }
+
+      if (request.mode === 'navigate') {
+        const shellFallback =
+          (await cache.match('./index.html')) || (await cache.match('./'));
+        if (shellFallback) {
+          return shellFallback;
+        }
+      }
+
+      const networkResponse = await fetch(request);
+      if (isCacheableSameOriginResponse(networkResponse)) {
+        cache.put(request, networkResponse.clone());
+      }
+      return networkResponse;
+    })()
+  );
+});

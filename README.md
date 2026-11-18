@@ -10,23 +10,36 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 ## Project Structure & Design Spec
 
 ### Technical Stack & File Layout
-- **Zero-build static SPA:** Plain HTML, CSS, and ES Modules (`<script type="module">`) served directly from the repo root (matching `wrangler.jsonc` `"directory": "."`).
-- **CDN Libraries:**
-  - **VexFlow** (loaded via trusted CDN such as jsDelivr) for crisp, dynamic client-side SVG music notation (single note on a staff, G/F clefs, accidentals, and ledger lines).
-- **Planned Directory Layout:**
+- **Zero-build static SPA & Offline PWA:** Plain HTML, CSS, ES Modules (`<script type="module">`), and a vanilla Service Worker ([`sw.js`](./sw.js)) served directly from the repo root (matching `wrangler.jsonc` `"directory": "."`).
+- **Vendored Dependencies (100% self-hosted, zero runtime CDN calls):**
+  - **VexFlow 5.0.0** (`vendor/vexflow.js`) for crisp, dynamic client-side SVG music notation (single note on a staff, G/F clefs, accidentals, and ledger lines).
+  - **Local WOFF2 fonts** (`assets/fonts/`) for `Instrument Serif` and `Plus Jakarta Sans`.
+- **Offline & Crawler Protections:**
+  - [`sw.js`](./sw.js) precaches the full app shell, vendored VexFlow, fonts, PWA icons, horn samples, and all 62 German voice clips upfront, with same-origin redirect guards for Cloudflare Access compatibility. *(Bump `CACHE_VERSION` in `sw.js` when deploying asset changes.)*
+  - [`robots.txt`](./robots.txt), [`_headers`](./_headers) (`X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`), and `<meta name="robots">` tags block search engines and compliant crawlers.
+- **Directory Layout:**
   ```text
   horn_quiz/
-  ├── index.html            # Single-page app shell (landing view + quiz views)
+  ├── index.html               # Single-page app shell (landing view + quiz views)
+  ├── manifest.webmanifest     # PWA installability manifest
+  ├── sw.js                    # Service Worker (eager offline precaching)
+  ├── robots.txt               # Disallow crawlers
+  ├── _headers                 # Cloudflare Workers static headers (X-Robots-Tag, SW no-cache)
   ├── assets/
-  │   └── audio/horn/       # Bundled VSCO-2 CE (CC0 1.0) French horn MP3 samples
+  │   ├── audio/horn/          # Bundled VSCO-2 CE (CC0 1.0) French horn MP3 samples
+  │   ├── audio/voice/         # Bundled German spoken note MP3 clips
+  │   └── fonts/               # Self-hosted WOFF2 fonts
   ├── css/
-  │   └── styles.css        # Mobile-first, zero-scroll (100dvh) responsive layout
+  │   └── styles.css           # Mobile-first, zero-scroll (100dvh) responsive layout
+  ├── icons/                   # SVG & PNG PWA app icons (including maskable & Apple touch)
   ├── js/
-  │   ├── app.js            # View router & shared state
-  │   ├── audio.js          # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
-  │   ├── music.js          # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
-  │   └── quiz.js           # Unified quiz controller (Transposition, Fingering, Mixed modes)
-  ├── wrangler.jsonc        # Cloudflare Workers Static Assets config
+  │   ├── app.js               # View router, shared state & Service Worker registration
+  │   ├── audio.js             # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
+  │   ├── music.js             # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
+  │   └── quiz.js              # Unified quiz controller (Transposition, Fingering, Mixed modes)
+  ├── vendor/
+  │   └── vexflow.js           # Vendored VexFlow 5.0.0
+  ├── wrangler.jsonc           # Cloudflare Workers Static Assets config
   └── README.md
   ```
 
