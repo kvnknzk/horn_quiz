@@ -36,7 +36,8 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   │   ├── app.js               # View router, shared state & Service Worker registration
   │   ├── audio.js             # Web Audio API player (VSCO-2 CE horn samples at A=442 Hz + synth fallback)
   │   ├── music.js             # Pitch-class math, transposition logic, horn fingerings, VexFlow renderer
-  │   └── quiz.js              # Unified quiz controller (Transposition, Fingering, Mixed modes)
+  │   ├── quiz.js              # Unified quiz controller (Transposition, Fingering, Mixed modes)
+  │   └── theme.js             # 2-stage Light/Dark theme controller (persisted + system fallback)
   ├── vendor/
   │   └── vexflow.js           # Vendored VexFlow 5.0.0
   ├── wrangler.jsonc           # Cloudflare Workers Static Assets config
@@ -45,7 +46,7 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 
 ### UX & Layout Principles
 - **Mobile-first, zero scrolling:** Designed primarily for mobile portrait screens (e.g., Pixel 11 Pro Chrome). Every view fits within `100dvh` (`overflow: hidden`) with large, thumb-friendly touch targets and minimal text.
-- **Landing Page:** Clean title and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
+- **Landing Page:** Clean title, a top-right light/dark mode toggle (2-stage, persisted to `localStorage` with `prefers-color-scheme` default), and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
   1. **Transposition** (Quiz 1)
   2. **Fingering** (Quiz 2)
   3. **Mixed** (Quiz 3)

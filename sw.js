@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v1';
+const CACHE_VERSION = 'horn-quiz-v2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -14,6 +14,7 @@ const PRECACHE_ASSETS = [
   './js/audio.js',
   './js/music.js',
   './js/quiz.js',
+  './js/theme.js',
   './vendor/vexflow.js',
   './icons/icon.svg',
   './icons/icon-192.png',

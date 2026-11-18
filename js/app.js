@@ -4,6 +4,7 @@
 
 import { unlockAudio } from './audio.js';
 import { QUIZ_MODES, createQuizController } from './quiz.js';
+import { initTheme } from './theme.js';
 
 const views = {
   landing: document.getElementById('view-landing'),
@@ -43,6 +44,10 @@ function registerServiceWorker() {
 }
 
 function init() {
+  initTheme({
+    toggleButton: document.getElementById('btn-theme-toggle'),
+  });
+
   quizController = createQuizController({
     onBack: () => navigateTo('landing'),
   });
