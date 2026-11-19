@@ -36,11 +36,17 @@ function navigateTo(route) {
 function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
 
-  window.addEventListener('load', () => {
+  const register = () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {
       // Ignore registration errors in unsupported/restricted contexts
     });
-  });
+  };
+
+  if (document.readyState === 'complete') {
+    register();
+  } else {
+    window.addEventListener('load', register, { once: true });
+  }
 }
 
 function init() {

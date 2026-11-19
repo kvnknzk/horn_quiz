@@ -3,11 +3,13 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v3';
+const CACHE_VERSION = 'horn-quiz-v4';
 
+// Note: Omit './index.html' because Cloudflare Workers Static Assets 307-redirects
+// /index.html -> /, which triggers the !response.redirected guard and aborts install.
+// './' caches the canonical root HTML document directly.
 const PRECACHE_ASSETS = [
   './',
-  './index.html',
   './manifest.webmanifest',
   './css/styles.css',
   './js/app.js',
@@ -170,7 +172,7 @@ self.addEventListener('fetch', (event) => {
 
       if (request.mode === 'navigate') {
         const shellFallback =
-          (await cache.match('./index.html')) || (await cache.match('./'));
+          (await cache.match('./')) || (await cache.match('./index.html'));
         if (shellFallback) {
           return shellFallback;
         }
