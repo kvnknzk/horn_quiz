@@ -46,20 +46,25 @@ def extract_music_data():
       return m.getFingeringsForMidi(concertMidi);
     }
 
-    // Standard preferred side(s) on a modern F/Bb double horn by concert MIDI pitch:
-    //   27-29 (Eb1-F1):   F  (pedal F fundamental)
-    //   30-34 (F#1-Bb1):  B  (B-only gap on F)
-    //   35-41 (B1-F2):    F  (F-only 35-39; avoids sharp B 123/13 on E2-F2)
-    //   42-44 (F#2-Ab2):  B  (avoids sharp/stuffy F 123/13/23)
-    //   45-46 (A2-Bb2):   B & F (both sides commonly used)
-    //   47-60 (B2-C4):    F  (core F-horn middle register)
-    //   61-77 (C#4-F5):   B  (standard upper-register switchover at written G#4/Ab4 in F)
+    // Standard preferred side(s) on a modern F/Bb double horn (Bb-dominant school)
+    // by concert MIDI pitch:
+    //   27-29 (Eb1-F1):   F      (pedal F fundamental; avoids B 123/13)
+    //   30-34 (F#1-Bb1):  B      (B-only gap on F)
+    //   35-41 (B1-F2):    F      (F-only 35-39; avoids sharp B 123/13 on E2-F2)
+    //   42-44 (F#2-Ab2):  B      (avoids sharp/stuffy F 123/13/23)
+    //   45-46 (A2-Bb2):   B & F  (both sides commonly used)
+    //   47-48 (B2-C3):    F      (F 2/0; avoids sharp B 123/13)
+    //   49-58 (C#3-Bb3):  B      (Bb-dominant from Cis/Des3 upward)
+    //   59-60 (B3-C4):    F      (F 2/0 exception; avoids flat 5th / sharp 6th on B)
+    //   61-77 (C#4-F5):   B      (Bb-dominant upper register)
     function getPreferredSides(concertMidi) {
       if (concertMidi <= 29) return ['F'];
       if (concertMidi <= 34) return ['B'];
       if (concertMidi <= 41) return ['F'];
       if (concertMidi <= 44) return ['B'];
       if (concertMidi <= 46) return ['B', 'F'];
+      if (concertMidi <= 48) return ['F'];
+      if (concertMidi <= 58) return ['B'];
       if (concertMidi <= 60) return ['F'];
       return ['B'];
     }
