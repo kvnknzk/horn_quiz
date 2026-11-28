@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v5';
+const CACHE_VERSION = 'horn-quiz-v6';
 
 // Note: Omit './index.html' because Cloudflare Workers Static Assets 307-redirects
 // /index.html -> /, which triggers the !response.redirected guard and aborts install.
@@ -106,6 +106,21 @@ const PRECACHE_ASSETS = [
   './assets/audio/voice/H4.mp3',
 ];
 
+// Standalone static HTML pages that Cloudflare Workers Static Assets serves
+// without the .html extension (307-redirecting *.html -> extensionless).
+// Precache via the canonical URL first (falling back to .html on local static
+// servers) and store under both keys so either URL works offline.
+const PRECACHE_HTML_PAGES = [
+  {
+    canonical: './fingering_charts/fingering-chart-f',
+    html: './fingering_charts/fingering-chart-f.html',
+  },
+  {
+    canonical: './fingering_charts/fingering-chart-eb',
+    html: './fingering_charts/fingering-chart-eb.html',
+  },
+];
+
 function isCacheableSameOriginResponse(response) {
   // Reject non-OK, cross-origin, and redirected responses (e.g., Cloudflare Access login redirects)
   return Boolean(
@@ -116,21 +131,38 @@ function isCacheableSameOriginResponse(response) {
   );
 }
 
+async function fetchUncached(assetUrl) {
+  const request = new Request(assetUrl, {
+    credentials: 'same-origin',
+    cache: 'reload',
+  });
+  return fetch(request);
+}
+
 async function precacheAssets() {
   const cache = await caches.open(CACHE_VERSION);
-  await Promise.all(
-    PRECACHE_ASSETS.map(async (assetUrl) => {
-      const request = new Request(assetUrl, {
-        credentials: 'same-origin',
-        cache: 'reload',
-      });
-      const response = await fetch(request);
+  await Promise.all([
+    ...PRECACHE_ASSETS.map(async (assetUrl) => {
+      const response = await fetchUncached(assetUrl);
       if (!isCacheableSameOriginResponse(response)) {
         throw new Error(`Precache rejected for ${assetUrl} (status=${response.status}, redirected=${response.redirected})`);
       }
       await cache.put(assetUrl, response);
-    })
-  );
+    }),
+    ...PRECACHE_HTML_PAGES.map(async ({ canonical, html }) => {
+      let response = await fetchUncached(canonical);
+      if (!isCacheableSameOriginResponse(response)) {
+        response = await fetchUncached(html);
+      }
+      if (!isCacheableSameOriginResponse(response)) {
+        throw new Error(`Precache rejected for ${canonical} / ${html} (status=${response.status}, redirected=${response.redirected})`);
+      }
+      await Promise.all([
+        cache.put(canonical, response.clone()),
+        cache.put(html, response),
+      ]);
+    }),
+  ]);
 }
 
 self.addEventListener('install', (event) => {
@@ -170,19 +202,28 @@ self.addEventListener('fetch', (event) => {
         return cached;
       }
 
-      if (request.mode === 'navigate') {
-        const shellFallback =
-          (await cache.match('./')) || (await cache.match('./index.html'));
-        if (shellFallback) {
-          return shellFallback;
+      try {
+        const networkResponse = await fetch(request);
+        if (isCacheableSameOriginResponse(networkResponse)) {
+          cache.put(request, networkResponse.clone());
         }
+        return networkResponse;
+      } catch (error) {
+        if (request.mode === 'navigate') {
+          const scopePath = new URL(self.registration.scope).pathname;
+          const isAppRoot =
+            url.pathname === scopePath ||
+            url.pathname === `${scopePath}index.html`;
+          if (isAppRoot) {
+            const shellFallback =
+              (await cache.match('./')) || (await cache.match('./index.html'));
+            if (shellFallback) {
+              return shellFallback;
+            }
+          }
+        }
+        throw error;
       }
-
-      const networkResponse = await fetch(request);
-      if (isCacheableSameOriginResponse(networkResponse)) {
-        cache.put(request, networkResponse.clone());
-      }
-      return networkResponse;
     })()
   );
 });
