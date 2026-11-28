@@ -1,6 +1,6 @@
 # Printable Fingering Charts
 
-Self-contained, single-page A4 static HTML reference sheets for double French horn (`B` / `F` sides), aligned by concert pitch (`Dis/Es1` to `F5`) from bass clef to treble clef.
+Self-contained, single-page A4 static HTML reference sheets for double French horn (`B` / `F` sides), aligned by concert pitch (`F1` to `A5`) from bass clef to treble clef.
 
 ## View Online
 

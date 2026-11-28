@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v6';
+const CACHE_VERSION = 'horn-quiz-v7';
 
 // Note: Omit './index.html' because Cloudflare Workers Static Assets 307-redirects
 // /index.html -> /, which triggers the !response.redirected guard and aborts install.

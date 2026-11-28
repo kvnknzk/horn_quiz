@@ -4,10 +4,10 @@ Generate two minimalist, print-ready static HTML French horn fingering charts:
   - fingering_charts/fingering-chart-f.html   (Written in Horn in F)
   - fingering_charts/fingering-chart-eb.html  (Written in Horn in Eb / Es)
 
-Both charts are aligned by CONCERT PITCH (Eb1 = MIDI 27 through F5 = MIDI 77,
-51 chromatic notes, no duplicated notes across clefs), rising naturally across
-6 systems of 9 notes per row (3 Bass Clef rows -> 3 Treble Clef rows) sized
-to fit cleanly on 1 A4 portrait page.
+Both charts are aligned by CONCERT PITCH (F1 = MIDI 29 through A5 = MIDI 81,
+53 chromatic notes, no duplicated notes across clefs), rising naturally across
+6 systems of up to 9 notes per row (3 Bass Clef rows -> 3 Treble Clef rows)
+sized to fit cleanly on 1 A4 portrait page.
 
 Usage:
   python3 fingering_charts/generate_charts.py
@@ -27,11 +27,9 @@ def extract_music_data():
     node_script = r"""
     import * as m from './js/music.js';
 
-    // Extended pedal-register double horn fingerings below concert Bb1 (34) down to Eb1 (27)
-    // (written Bb1/A#1 in F, written C2 = 2 ledger lines below bass clef in Eb)
+    // Extended pedal-register double horn fingerings below concert Bb1 (34) down to F1 (29)
+    // (written C2 = 2 ledger lines below bass clef in F, written D2 in Eb)
     const LOW_EXT_FINGERINGS = {
-      27: { B: [],     F: ['1'] },
-      28: { B: ['123'], F: ['2'] },
       29: { B: ['13'], F: ['0'] },
       30: { B: ['23'], F: [] },
       31: { B: ['12'], F: [] },
@@ -39,16 +37,28 @@ def extract_music_data():
       33: { B: ['2'],  F: [] },
     };
 
+    // Extended high-register double horn fingerings above concert F5 (77) up to A5 (81)
+    // (written C#6..E6 in F, written D#6..F#6/Gb6 in Eb)
+    const HIGH_EXT_FINGERINGS = {
+      78: { B: ['12', '23'], F: ['12', '2'] },
+      79: { B: ['1', '12'],  F: ['1', '0'] },
+      80: { B: ['2', '1'],   F: ['2'] },
+      81: { B: ['0', '2'],   F: ['0'] },
+    };
+
     function getFingerings(concertMidi) {
       if (LOW_EXT_FINGERINGS[concertMidi]) {
         return LOW_EXT_FINGERINGS[concertMidi];
+      }
+      if (HIGH_EXT_FINGERINGS[concertMidi]) {
+        return HIGH_EXT_FINGERINGS[concertMidi];
       }
       return m.getFingeringsForMidi(concertMidi);
     }
 
     // Standard preferred side(s) on a modern F/Bb double horn (Bb-dominant school)
     // by concert MIDI pitch:
-    //   27-29 (Eb1-F1):   F      (pedal F fundamental; avoids B 123/13)
+    //   29 (F1):          F      (pedal F fundamental; avoids B 13)
     //   30-34 (F#1-Bb1):  B      (B-only gap on F)
     //   35-41 (B1-F2):    F      (F-only 35-39; avoids sharp B 123/13 on E2-F2)
     //   42-44 (F#2-Ab2):  B      (avoids sharp/stuffy F 123/13/23)
@@ -56,7 +66,7 @@ def extract_music_data():
     //   47-48 (B2-C3):    F      (F 2/0; avoids sharp B 123/13)
     //   49-58 (C#3-Bb3):  B      (Bb-dominant from Cis/Des3 upward)
     //   59-60 (B3-C4):    F      (F 2/0 exception; avoids flat 5th / sharp 6th on B)
-    //   61-77 (C#4-F5):   B      (Bb-dominant upper register)
+    //   61-81 (C#4-A5):   B      (Bb-dominant upper register)
     function getPreferredSides(concertMidi) {
       if (concertMidi <= 29) return ['F'];
       if (concertMidi <= 34) return ['B'];
@@ -84,16 +94,16 @@ def extract_music_data():
       [{ letter: 'B', acc: '' }],
     ];
 
-    // 51 chromatic notes (Concert Eb1=27 .. F5=77) across 6 rows of 9 (last row 6)
-    // Bass Clef:   Rows 1-3 (Concert Eb1..F3 -> F: Bb1..C4, Eb: C2..D4)
-    // Treble Clef: Rows 4-6 (Concert F#3..F5 -> F: C#4..C6, Eb: D#4..D6)
+    // 53 chromatic notes (Concert F1=29 .. A5=81) across 6 rows of 9 (last row 8)
+    // Bass Clef:   Rows 1-3 (Concert F1..G3   -> F: C2..D4,  Eb: D2..E4)
+    // Treble Clef: Rows 4-6 (Concert G#3..A5  -> F: D#4..E6, Eb: F4..F#6/Gb6)
     const ROW_DEFS = [
-      { clef: 'bass',   startConcert: 27, endConcert: 35, staveY: -28, svgHeight: 100 },
-      { clef: 'bass',   startConcert: 36, endConcert: 44, staveY: -28, svgHeight: 68  },
-      { clef: 'bass',   startConcert: 45, endConcert: 53, staveY: -10, svgHeight: 80  },
-      { clef: 'treble', startConcert: 54, endConcert: 62, staveY: -22, svgHeight: 84  },
-      { clef: 'treble', startConcert: 63, endConcert: 71, staveY: -14, svgHeight: 86  },
-      { clef: 'treble', startConcert: 72, endConcert: 77, staveY: 2,   svgHeight: 102 },
+      { clef: 'bass',   startConcert: 29, endConcert: 37, staveY: -28, svgHeight: 84  },
+      { clef: 'bass',   startConcert: 38, endConcert: 46, staveY: -24, svgHeight: 68  },
+      { clef: 'bass',   startConcert: 47, endConcert: 55, staveY: -8,  svgHeight: 74  },
+      { clef: 'treble', startConcert: 56, endConcert: 64, staveY: -26, svgHeight: 70  },
+      { clef: 'treble', startConcert: 65, endConcert: 73, staveY: -14, svgHeight: 80  },
+      { clef: 'treble', startConcert: 74, endConcert: 81, staveY: 26,  svgHeight: 120 },
     ];
 
     function buildRowsForKey(hornKeyId) {
