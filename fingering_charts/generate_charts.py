@@ -46,6 +46,24 @@ def extract_music_data():
       return m.getFingeringsForMidi(concertMidi);
     }
 
+    // Standard preferred side(s) on a modern F/Bb double horn by concert MIDI pitch:
+    //   27-29 (Eb1-F1):   F  (pedal F fundamental)
+    //   30-34 (F#1-Bb1):  B  (B-only gap on F)
+    //   35-41 (B1-F2):    F  (F-only 35-39; avoids sharp B 123/13 on E2-F2)
+    //   42-44 (F#2-Ab2):  B  (avoids sharp/stuffy F 123/13/23)
+    //   45-46 (A2-Bb2):   B & F (both sides commonly used)
+    //   47-60 (B2-C4):    F  (core F-horn middle register)
+    //   61-77 (C#4-F5):   B  (standard upper-register switchover at written G#4/Ab4 in F)
+    function getPreferredSides(concertMidi) {
+      if (concertMidi <= 29) return ['F'];
+      if (concertMidi <= 34) return ['B'];
+      if (concertMidi <= 41) return ['F'];
+      if (concertMidi <= 44) return ['B'];
+      if (concertMidi <= 46) return ['B', 'F'];
+      if (concertMidi <= 60) return ['F'];
+      return ['B'];
+    }
+
     const WRITTEN_SPELLINGS = [
       [{ letter: 'C', acc: '' }],
       [{ letter: 'C', acc: '#' }, { letter: 'D', acc: 'b' }],
@@ -105,6 +123,7 @@ def extract_music_data():
             writtenMidi,
             isAccidental: spellings.length > 1,
             spellings,
+            preferredSides: getPreferredSides(concertMidi),
             B: fingerings.B,
             F: fingerings.F,
           });
@@ -274,10 +293,11 @@ VEXFLOW_RENDER_JS = r"""
 """
 
 
-def format_fingering_html(valves):
+def format_fingering_html(valves, is_preferred=True):
     if not valves:
         return '<span class="fing-empty">—</span>'
-    primary = f'<span class="fing-primary">{valves[0]}</span>'
+    primary_cls = "fing-primary" if is_preferred else "fing-secondary"
+    primary = f'<span class="{primary_cls}">{valves[0]}</span>'
     if len(valves) == 1:
         return primary
     alts = "/".join(valves[1:])
@@ -303,8 +323,13 @@ def build_html(key_data, svgs, bravura_uri, total_width=720, clef_margin=46, max
         p_cells = []
         for col in row["columns"]:
             acc_cls = " is-acc" if col["isAccidental"] else ""
-            b_cells.append(f'<div class="cell{acc_cls}">{format_fingering_html(col["B"])}</div>')
-            f_cells.append(f'<div class="cell{acc_cls}">{format_fingering_html(col["F"])}</div>')
+            pref = set(col.get("preferredSides", ["B", "F"]))
+            b_cells.append(
+                f'<div class="cell{acc_cls}">{format_fingering_html(col["B"], "B" in pref)}</div>'
+            )
+            f_cells.append(
+                f'<div class="cell{acc_cls}">{format_fingering_html(col["F"], "F" in pref)}</div>'
+            )
             p_cells.append(f'<div class="cell cell-pitch{acc_cls}">{col["concertLabel"]}</div>')
         for _ in range(max_cols - len(row["columns"])):
             b_cells.append('<div class="cell is-pad"></div>')
@@ -386,9 +411,25 @@ def build_html(key_data, svgs, bravura_uri, total_width=720, clef_margin=46, max
     }}
 
     .sheet-header {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
       padding-bottom: 6px;
       margin-bottom: 7px;
       border-bottom: 1.5px solid var(--ink);
+    }}
+
+    .sheet-legend {{
+      font-size: 8pt;
+      font-weight: 400;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }}
+
+    .sheet-legend strong {{
+      font-weight: 700;
+      color: var(--ink);
     }}
 
     h1 {{
@@ -469,6 +510,11 @@ def build_html(key_data, svgs, bravura_uri, total_width=720, clef_margin=46, max
       white-space: nowrap;
     }}
 
+    .row-b .cell,
+    .row-f .cell {{
+      min-height: 21px;
+    }}
+
     .cell.is-acc {{
       background: var(--acc-tint);
     }}
@@ -480,11 +526,22 @@ def build_html(key_data, svgs, bravura_uri, total_width=720, clef_margin=46, max
       letter-spacing: 0.015em;
     }}
 
+    .fing-secondary {{
+      font-size: 9.5pt;
+      font-weight: 400;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }}
+
     .fing-alt {{
       font-size: 7.5pt;
       font-weight: 500;
       color: var(--ink-muted);
       margin-left: 1px;
+    }}
+
+    .fing-secondary + .fing-alt {{
+      font-weight: 400;
     }}
 
     .fing-empty {{
@@ -518,6 +575,7 @@ def build_html(key_data, svgs, bravura_uri, total_width=720, clef_margin=46, max
   <main class="sheet">
     <header class="sheet-header">
       <h1>{heading}</h1>
+      <span class="sheet-legend"><strong>Bold</strong> = standard side</span>
     </header>
 
     <div class="systems">
