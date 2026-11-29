@@ -3,7 +3,7 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v7';
+const CACHE_VERSION = 'horn-quiz-v8';
 
 // Note: Omit './index.html' because Cloudflare Workers Static Assets 307-redirects
 // /index.html -> /, which triggers the !response.redirected guard and aborts install.
@@ -106,21 +106,6 @@ const PRECACHE_ASSETS = [
   './assets/audio/voice/H4.mp3',
 ];
 
-// Standalone static HTML pages that Cloudflare Workers Static Assets serves
-// without the .html extension (307-redirecting *.html -> extensionless).
-// Precache via the canonical URL first (falling back to .html on local static
-// servers) and store under both keys so either URL works offline.
-const PRECACHE_HTML_PAGES = [
-  {
-    canonical: './fingering_charts/fingering-chart-f',
-    html: './fingering_charts/fingering-chart-f.html',
-  },
-  {
-    canonical: './fingering_charts/fingering-chart-eb',
-    html: './fingering_charts/fingering-chart-eb.html',
-  },
-];
-
 function isCacheableSameOriginResponse(response) {
   // Reject non-OK, cross-origin, and redirected responses (e.g., Cloudflare Access login redirects)
   return Boolean(
@@ -141,28 +126,15 @@ async function fetchUncached(assetUrl) {
 
 async function precacheAssets() {
   const cache = await caches.open(CACHE_VERSION);
-  await Promise.all([
-    ...PRECACHE_ASSETS.map(async (assetUrl) => {
+  await Promise.all(
+    PRECACHE_ASSETS.map(async (assetUrl) => {
       const response = await fetchUncached(assetUrl);
       if (!isCacheableSameOriginResponse(response)) {
         throw new Error(`Precache rejected for ${assetUrl} (status=${response.status}, redirected=${response.redirected})`);
       }
       await cache.put(assetUrl, response);
-    }),
-    ...PRECACHE_HTML_PAGES.map(async ({ canonical, html }) => {
-      let response = await fetchUncached(canonical);
-      if (!isCacheableSameOriginResponse(response)) {
-        response = await fetchUncached(html);
-      }
-      if (!isCacheableSameOriginResponse(response)) {
-        throw new Error(`Precache rejected for ${canonical} / ${html} (status=${response.status}, redirected=${response.redirected})`);
-      }
-      await Promise.all([
-        cache.put(canonical, response.clone()),
-        cache.put(html, response),
-      ]);
-    }),
-  ]);
+    })
+  );
 }
 
 self.addEventListener('install', (event) => {
