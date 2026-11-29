@@ -3,11 +3,10 @@
  * Bump CACHE_VERSION whenever any app file, font, icon, or audio asset changes.
  */
 
-const CACHE_VERSION = 'horn-quiz-v8';
+const CACHE_VERSION = 'horn-quiz-v9';
 
-// Note: Omit './index.html' because Cloudflare Workers Static Assets 307-redirects
-// /index.html -> /, which triggers the !response.redirected guard and aborts install.
-// './' caches the canonical root HTML document directly.
+// Note: './' caches the canonical root HTML document directly, avoiding
+// redirect edge cases on static hosts that redirect /index.html -> /.
 const PRECACHE_ASSETS = [
   './',
   './manifest.webmanifest',
@@ -107,7 +106,7 @@ const PRECACHE_ASSETS = [
 ];
 
 function isCacheableSameOriginResponse(response) {
-  // Reject non-OK, cross-origin, and redirected responses (e.g., Cloudflare Access login redirects)
+  // Reject non-OK, cross-origin, and redirected responses
   return Boolean(
     response &&
       response.ok &&

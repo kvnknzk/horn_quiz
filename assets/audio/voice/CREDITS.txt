@@ -1,0 +1,11 @@
+German vocal note clips in this directory (B1-F5, 62 files) were generated offline using:
+
+- Piper TTS (https://github.com/rhasspy/piper) with German ONNX voice models from
+  https://huggingface.co/rhasspy/piper-voices/tree/main/de/de_DE (repository: MIT License):
+  - Male voice (MIDI 34-59, B1-H3): de_DE-thorsten-high
+    Dataset: Thorsten-Voice (https://github.com/thorstenMueller/Thorsten-Voice)
+    Dataset License: CC0 1.0 Universal (Public Domain)
+  - Female voice (MIDI 60-77, C4-F5): de_DE-kerstin-low
+    Dataset License: CC0 1.0 Universal (Public Domain)
+- WORLD vocoder (pyworld) for vowel stretching and pitch-locking to A4 = 442 Hz.
+- FFmpeg for 48 kbps 44.1 kHz mono MP3 encoding.

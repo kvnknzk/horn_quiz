@@ -10,13 +10,13 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 ## Project Structure & Design Spec
 
 ### Technical Stack & File Layout
-- **Zero-build static SPA & Offline PWA:** Plain HTML, CSS, ES Modules (`<script type="module">`), and a vanilla Service Worker ([`sw.js`](./sw.js)) served directly from the repo root (matching `wrangler.jsonc` `"directory": "."`).
-- **Vendored Dependencies (100% self-hosted, zero runtime CDN calls):**
-  - **VexFlow 5.0.0** (`vendor/vexflow.js`) for crisp, dynamic client-side SVG music notation (single note on a staff, G/F clefs, accidentals, and ledger lines).
-  - **Local WOFF2 fonts** (`assets/fonts/`) for `Instrument Serif` and `Plus Jakarta Sans`.
+- **Zero-build static SPA & Offline PWA:** Plain HTML, CSS, ES Modules (`<script type="module">`), and a vanilla Service Worker ([`sw.js`](./sw.js)) served directly from the repo root (`.nojekyll` disables Jekyll processing on GitHub Pages).
+- **Vendored Dependencies (self-hosted, no runtime CDN calls):**
+  - **VexFlow 5.0.0** (`vendor/vexflow.js`, MIT) for dynamic client-side SVG music notation (single note on a staff, G/F clefs, accidentals, and ledger lines).
+  - **Local WOFF2 fonts** (`assets/fonts/`, SIL OFL 1.1) for `Instrument Serif` and `Plus Jakarta Sans`.
 - **Offline & Crawler Protections:**
-  - [`sw.js`](./sw.js) precaches the full app shell, vendored VexFlow, fonts, PWA icons, horn samples, and all 62 German voice clips upfront, with same-origin redirect guards for Cloudflare Access compatibility. *(Bump `CACHE_VERSION` in `sw.js` when deploying asset changes.)*
-  - [`robots.txt`](./robots.txt), [`_headers`](./_headers) (`X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`), and `<meta name="robots">` tags block search engines and compliant crawlers.
+  - [`sw.js`](./sw.js) precaches the full app shell, vendored VexFlow, fonts, PWA icons, horn samples, and all 62 German voice clips upfront. *(Bump `CACHE_VERSION` in `sw.js` when deploying asset changes.)*
+  - [`robots.txt`](./robots.txt) and `<meta name="robots">` tags discourage search engine indexing.
 - **Directory Layout:**
   ```text
   horn_quiz/
@@ -24,11 +24,13 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   ├── manifest.webmanifest     # PWA installability manifest
   ├── sw.js                    # Service Worker (eager offline precaching)
   ├── robots.txt               # Disallow crawlers
-  ├── _headers                 # Cloudflare Workers static headers (X-Robots-Tag, SW no-cache)
+  ├── .nojekyll                # Serve static files directly on GitHub Pages
+  ├── LICENSE                  # MIT License
+  ├── THIRD_PARTY_LICENSES.md  # Licenses & attributions for bundled assets
   ├── assets/
   │   ├── audio/horn/          # Bundled VSCO-2 CE (CC0 1.0) French horn MP3 samples
-  │   ├── audio/voice/         # Bundled German spoken note MP3 clips
-  │   └── fonts/               # Self-hosted WOFF2 fonts
+  │   ├── audio/voice/         # Bundled German vocal note MP3 clips (Piper TTS + WORLD vocoder)
+  │   └── fonts/               # Self-hosted WOFF2 fonts (SIL OFL 1.1)
   ├── css/
   │   └── styles.css           # Mobile-first, zero-scroll (100dvh) responsive layout
   ├── icons/                   # SVG & PNG PWA app icons (including maskable & Apple touch)
@@ -40,18 +42,18 @@ A personal, lightweight web app to help remember French horn fingerings, practic
   │   └── theme.js             # 2-stage Light/Dark theme controller (persisted + system fallback)
   ├── vendor/
   │   └── vexflow.js           # Vendored VexFlow 5.0.0
-  ├── wrangler.jsonc           # Cloudflare Workers Static Assets config
   └── README.md
   ```
 
 ### UX & Layout Principles
-- **Mobile-first, zero scrolling:** Designed primarily for mobile portrait screens (e.g., Pixel 11 Pro Chrome). Every view fits within `100dvh` (`overflow: hidden`) with large, thumb-friendly touch targets and minimal text.
+- **Mobile-first, zero scrolling:** Designed primarily for mobile portrait screens. Every view fits within `100dvh` (`overflow: hidden`) with large, thumb-friendly touch targets and minimal text.
 - **Landing Page:** Clean title, a top-right light/dark mode toggle (2-stage, persisted to `localStorage` with `prefers-color-scheme` default), and a simple list/grid of quiz launcher buttons (extensible as new modules are added):
   1. **Transposition** (Quiz 1)
   2. **Fingering** (Quiz 2)
   3. **Mixed** (Quiz 3)
 - **Audio Playback (Web Audio API):**
-  - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline) or selectable voices via the extensible `AUDIO_VOICES` registry.
+  - Uses the browser's native `AudioContext` to play real sampled French horn recordings (`VSCO-2 CE`, CC0 1.0) pitch-matched and tuned to **A = 442 Hz** (1.5s duration, with a brass synth fallback if offline) or selectable voices via the extensible `AUDIO_VOICES` registry (`Horn`, `Synth`, `Horn+Voice`).
+  - The 62 German vocal note clips (`B1`–`F5`) used by `Horn+Voice` were generated offline with Piper TTS using the CC0 `de_DE-thorsten-high` (low/mid register) and `de_DE-kerstin-low` (high register) German voice models, then vowel-stretched and pitch-locked to **A = 442 Hz** via the WORLD vocoder (`pyworld`) and encoded as mono MP3s with FFmpeg.
   - Unlocks `AudioContext` and preloads samples on the user's first tap (e.g., launching a quiz from the landing page) to comply with mobile browser autoplay policies.
   - Includes a **Mute/Unmute** toggle in the top bar and allows tapping the staff to replay the note.
 
@@ -94,50 +96,15 @@ A personal, lightweight web app to help remember French horn fingerings, practic
 
 ---
 
-# Development & Deployment Guide
+# Deployment & Licensing
 
-## Architecture
-- **Development:** Google-hosted Antigravity Remote Agents (`antigravity.google.com`)
-- **Source Control:** GitHub (`kvnknzk/horn_quiz`)
-- **Hosting & CDN:** Cloudflare Workers (Static Assets) https://horn-quiz.kvn-knzk.workers.dev
+## Hosting (GitHub Pages)
+This project is a zero-build static site served directly from the `main` branch via GitHub Pages:
 
----
+- **URL:** `https://kvnknzk.github.io/horn_quiz/`
+- **GitHub Settings:** **Settings -> Pages -> Build and deployment -> Deploy from a branch** -> `main` / `/ (root)`.
+- Because all asset, manifest, and Service Worker paths are relative (`./`), the app works directly under the `/horn_quiz/` subpath with full offline PWA support.
 
-## 1. Development Workflow (Antigravity Remote Agents)
-1. Open [antigravity.google.com](https://antigravity.google.com) from any desktop or mobile browser.
-2. Select the Remote Project connected to `kvnknzk/horn_quiz`.
-3. Prompt the agent to build, edit, or test changes and push commits to GitHub (`main` for production, or feature branches for previews).
-4. *Note:* The Remote Agent sandbox is ephemeral and cannot run `wrangler deploy` directly; all deployments happen automatically via GitHub pushes.
-
----
-
-## 2. Deployment Setup (Cloudflare Workers)
-Cloudflare automatically deploys whenever code is pushed to GitHub.
-
-### Required Repo File (`wrangler.jsonc` at repo root)
-```jsonc
-{
-  "name": "horn-quiz",
-  "compatibility_date": "2026-11-13",
-  "assets": {
-    "directory": "."
-  }
-}
-```
-*(If static files are moved into a subfolder like `public/`, update `"directory"` to `"./public"`.)*
-
-### Cloudflare Build Settings
-- **Repository:** `kvnknzk/horn_quiz`
-- **Build command:** *(empty)*
-- **Deploy command:** `npx wrangler deploy`
-- **Preview command:** `npx wrangler deploy` (with **Enable Preview builds: Yes**)
-- **Path:** `/`
-- **Build variables:** *(empty)*
-- **API token:** Auto-generated by Cloudflare
-
----
-
-## 3. Domain, Access & Costs
-- **Custom Domain:** Add under Cloudflare Worker **Settings → Domains & Routes → Add → Custom Domain**.
-- **Privacy (Optional):** Enable **Cloudflare Access** (Zero Trust) to require email OTP or Google login before loading the app.
-- **Monthly Cost:** **$0/month** on Cloudflare Free tiers (unlimited static bandwidth, 500 builds/month, up to 100k dynamic Worker requests/day, up to 50 Zero Trust Access users).
+## License & Credits
+- Project code is licensed under the [MIT License](./LICENSE).
+- Bundled third-party assets (VexFlow 5.0.0, VSCO-2 CE horn samples, Piper German voice models, Instrument Serif, and Plus Jakarta Sans) are credited with their respective licenses in [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
